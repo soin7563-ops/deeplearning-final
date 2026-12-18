@@ -88,7 +88,8 @@ def main():
     print(f"4단계 후보 {n_in:,} → ADMET 통과 {n_admet_pass:,} → "
           f"이미 알려진 활성 {n_known:,}개 제외 → {len(d):,}개")
 
-    d = d.sort_values("rank_consensus")
+    # 순위가 같을 때 ID로 갈라야 골격당 대표가 늘 같은 분자로 뽑힌다.
+    d = d.sort_values(["rank_consensus", "id"])
     d = d.drop_duplicates("scaffold", keep="first")
     print(f"골격당 하나만 남겨 {len(d):,}개")
     top = d.head(a.keep).copy().reset_index(drop=True)

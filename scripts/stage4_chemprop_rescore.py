@@ -155,7 +155,8 @@ def main():
     d["rank_lgbm"] = d.pred_pchembl.rank(ascending=False, method="average")
     d["rank_chemprop"] = d.pred_chemprop.rank(ascending=False, method="average")
     d["rank_consensus"] = (d.rank_lgbm + d.rank_chemprop) / 2
-    d = d.sort_values("rank_consensus").reset_index(drop=True)
+    # 평균 순위가 같은 분자가 생길 수 있다. ID로 갈라 늘 같은 순서가 되게 한다.
+    d = d.sort_values(["rank_consensus", "id"]).reset_index(drop=True)
     top = d.head(a.keep).copy()
 
     cols = [c for c in ("id", "smiles", "scaffold", "known_active", "pred_pchembl",

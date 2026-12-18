@@ -31,7 +31,8 @@ def main():
 
     with open(SRC, newline="", encoding="utf-8-sig") as f:
         rows = list(csv.DictReader(f))
-    rows.sort(key=lambda r: -float(r["pred_pchembl"]))
+    # 점수가 같을 때 ID로 순서를 정해야 다시 돌려도 같은 결과가 나온다.
+    rows.sort(key=lambda r: (-float(r["pred_pchembl"]), r["id"]))
     print(f"2단계 상위 {len(rows):,}개 · 골격 "
           f"{len({r['scaffold'] for r in rows}):,}종")
 

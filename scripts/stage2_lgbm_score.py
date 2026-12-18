@@ -112,17 +112,21 @@ def main():
             n_scored += len(pred)
             hist += np.histogram(pred, bins=BINS)[0]
             for rec, p in zip(rows, pred):
+                # 점수가 똑같은 분자가 컷오프에 걸리면, 어느 쪽이 남는지가
+                # 워커 완료 순서에 따라 달라진다. 그러면 다시 돌릴 때 결과가
+                # 바뀐다. 점수가 같을 때는 ID로 정해 늘 같은 집합이 남게 한다.
                 item = (float(p), rec["id"])
                 if len(heap) < a.top:
                     heapq.heappush(heap, (item[0], item[1], rec))
-                elif p > heap[0][0]:
+                elif item > (heap[0][0], heap[0][1]):
                     heapq.heapreplace(heap, (item[0], item[1], rec))
             if n_scored % 200000 < CHUNK:
                 el = time.time() - t0
                 print(f"  {n_scored:>9,}개 점수 · {el:6.1f}s · "
                       f"{n_scored/max(el,1e-9):,.0f}개/s", flush=True)
 
-    top = sorted(heap, key=lambda t: -t[0])
+    # 점수가 같으면 ID 순으로 적어, 다시 돌려도 파일이 똑같이 나오게 한다.
+    top = sorted(heap, key=lambda t: (-t[0], t[1]))
     cut = top[-1][0] if top else float("nan")
     print(f"\n점수 완료 {n_scored:,}개 · {time.time()-t0:.1f}s · 상위 {len(top):,}개 "
           f"(컷오프 예측 pChEMBL {cut:.3f})")
