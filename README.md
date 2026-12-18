@@ -19,8 +19,26 @@ GPU 없는 노트북에서, 분자 하나당 계산 비용이 싼 모델부터 �
 | 최종 후보 | 30 | `experiment/final_candidates.csv` |
 | 농축 배수(학습에 쓰지 않은 활성 분자 기준) | 102배 | `experiment/enrichment_validation.csv` |
 | 활성 예측 성능(처음 보는 골격) | MAE 0.710 log | `experiment/model_lgbm_metrics.csv` |
-| 재도킹 검증 | **실패** (RMSD 3.38 Å, 기준 2.0 Å) | `experiment/redocking_sweep.csv` |
+| 도킹 | **쓸 수 없다고 판정** (검사 3가지 모두 실패) | `experiment/docking_verdict.csv` |
 | 총 계산량 | 34.1 코어·시간 | `experiment/compute_budget.csv` |
+
+### 도킹을 거르는 데 쓰지 않은 이유
+
+도킹은 흔히 쓰는 방법이라 일단 돌려 봤다. 300개를 돌렸고 279개가 성공했다.
+그런데 쓸 만한지 따져 보니 세 가지 검사가 모두 실패했다.
+
+| 검사 | 묻는 것 | 결과 |
+|---|---|---|
+| 재도킹 | 결정 구조에 있던 자세를 되찾는가 | 설정 7가지 모두 RMSD 3.26~3.38 Å (기준 2.0 Å) |
+| 변별력 | 좋은 분자와 나쁜 분자를 가르는가 | 후보 89%가 승인약 브린졸아미드보다 좋은 점수 |
+| 일치도 | 활성 모델과 같은 방향을 가리키는가 | Spearman +0.138 / −0.093. LightGBM과는 **방향이 반대** |
+
+CA2는 활성 부위에 아연 이온이 있는 금속효소다. Vina의 점수 함수는 금속 배위를
+제대로 다루지 못한다. 세 결과 모두 그 한계와 맞는다.
+
+그래서 도킹 점수로 후보를 거르지도, 순위를 매기지도 않았다. 최종 후보 표에는
+참고 값으로만 붙어 있다. 근거: `experiment/docking_verdict.csv`,
+`docking_agreement.csv`, `redocking_sweep.csv`
 
 ### 뜻하지 않게 얻은 검증
 

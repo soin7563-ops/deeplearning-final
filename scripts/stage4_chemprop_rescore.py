@@ -96,9 +96,17 @@ def save_test_metrics():
 
 
 def run_predict(inp, out):
+    """예측이 이미 있으면 다시 돌리지 않는다. 다만 입력이 바뀌었으면 돌린다.
+
+    입력이 바뀌었는데도 옛 예측을 쓰면 새로 들어온 분자에 값이 없어 조용히
+    빠진다. 입력 파일이 결과보다 나중에 고쳐졌는지로 판단한다.
+    """
     if os.path.exists(out):
-        print(f"  이미 있음, 다시 쓰지 않는다: {os.path.basename(out)}")
-        return
+        if os.path.getmtime(inp) <= os.path.getmtime(out):
+            print(f"  이미 있음, 다시 쓰지 않는다: {os.path.basename(out)}")
+            return
+        print("  입력이 바뀌었다. 예측을 다시 한다.")
+        os.remove(out)
     cmd = [CHEMPROP_EXE, "predict", "--test-path", inp,
            "--model-path", CKPT, "--preds-path", out,
            "--smiles-columns", "smiles", "--accelerator", "cpu",
@@ -134,7 +142,7 @@ def main():
     d = cand.merge(pr, on="smiles", how="left")
     miss = int(d.pred_chemprop.isna().sum())
     if miss:
-        print(f"  !! 예측값이 없는 분자 {miss}개 — 합의에서 제외하고 기록한다")
+        print(f"  !! 예측값이 없는 분자 {miss}개. 합의에서 제외하고 기록한다")
         d.loc[d.pred_chemprop.isna(), "note"] = "chemprop 예측 실패"
     d = d.dropna(subset=["pred_chemprop"]).copy()
 
