@@ -436,7 +436,11 @@ def fig_compute_budget():
     col = [c for c in cf.columns if "며칠" in c][0]
     dock = cf[cf["단계"].str.contains("도킹")].iloc[0]
     days = float(dock[col])
-    ax.text(0.5, 0.80, "도킹을 227만 개 전부에 돌렸다면", ha="center",
+    # 전수의 기준이 되는 개수도 파일에서 읽는다. 숫자를 코드에 박아 두면
+    # 자료가 바뀌었을 때 그림만 옛날 값을 말하게 된다.
+    fun = pd.read_csv(os.path.join(EXP, "counts_funnel.csv"))
+    n_all = int(fun[fun["단계"].str.contains("PAINS")]["남은 수"].iloc[0])
+    ax.text(0.5, 0.80, f"도킹을 {n_all/1e4:,.0f}만 개 전부에 돌렸다면", ha="center",
             fontsize=10.5, color=F.INK2, transform=ax.transAxes)
     ax.text(0.5, 0.44, f"{days:,.0f}일", ha="center", fontsize=52,
             color=F.STATUS["critical"], transform=ax.transAxes, fontweight="bold")
