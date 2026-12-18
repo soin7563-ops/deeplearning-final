@@ -128,11 +128,19 @@ def fig_activity_model():
     ax.grid(True, color=F.GRID, linewidth=0.8)
 
     ax = axes[1]
-    # 맨 오른쪽은 모델이 아니라 자료 자체의 한계다. 같은 분자를 되풀이 측정했을
-    # 때의 흩어짐으로, 어떤 모델도 이보다 잘 맞출 수는 없다.
-    names = ["평균값으로만\n예측", "LightGBM\n(이 연구)", "같은 분자\n반복 측정"]
-    vals = [float(base.MAE), float(t.MAE), 0.096]
+    # 맨 오른쪽은 모델이 아니라 자료 자체의 한계다. 목표값은 Ki와 IC50을 합쳐
+    # 만들었는데, 같은 분자를 두 방식으로 쟀을 때 결과가 평균 0.436 log 어긋난다.
+    # 모델이 그보다 잘 맞추기를 기대하기는 어렵다.
+    # (같은 분자 반복 측정의 표준편차는 중앙값 0인데, 같은 값이 그대로 중복
+    #  기록된 경우가 많아 '측정 오차'로 쓰기에 알맞지 않다.)
+    agree = pd.read_csv(os.path.join(EXP, "activity_scale_agreement.csv"))
+    floor_row = agree[agree.pair == "Ki vs IC50"]
+    floor = float(floor_row.mae.iloc[0]) if len(floor_row) else None
+    names = ["평균값으로만\n예측", "LightGBM\n(이 연구)", "Ki와 IC50의\n불일치"]
+    vals = [float(base.MAE), float(t.MAE), floor]
     colors = [F.SERIES[2], F.SERIES[0], "#c2c2c2"]
+    if floor is None:
+        names, vals, colors = names[:2], vals[:2], colors[:2]
     bars = ax.bar(names, vals, color=colors, width=0.5)
     for b, v in zip(bars, vals):
         ax.text(b.get_x() + b.get_width() / 2, v + 0.025, f"{v:.3f}",
@@ -140,6 +148,10 @@ def fig_activity_model():
     ax.set_ylabel("평균 절대오차 (log 단위, 작을수록 좋음)")
     ax.set_ylim(0, max(vals) * 1.22)
     ax.set_title("기준선, 그리고 자료 자체의 한계")
+    ax.annotate("맨 오른쪽은 모델이 아니라 자료의 한계다. 같은 분자를 Ki와 IC50로\n"
+                "쟀을 때의 평균 차이로, 목표값 자체가 이만큼 흔들린다.",
+                xy=(0, -0.34), xycoords="axes fraction", fontsize=8.2,
+                color=F.INK2)
     F.tidy(ax)
     F.save(fig, "fig03_activity_model.png")
     record("fig03_activity_model.png",
