@@ -467,7 +467,18 @@ def fig_redocking():
         print("  건너뜀 (RMSD 값이 없음)")
         return
     d["rmsd"] = d["RMSD(A)"].astype(float)
-    fig, ax = plt.subplots(figsize=(7.4, 3.3))
+
+    # 오른쪽 칸에 점수 분포를 같이 둔다. 재도킹 실패는 "자세를 못 맞춘다"는
+    # 뜻이고, 점수 분포는 "점수로 갈라내지도 못한다"는 뜻이라 서로 다른
+    # 근거다. 둘을 나란히 두어야 도킹을 뺀 이유가 한눈에 읽힌다.
+    dk = os.path.join(EXP, "docking_results.csv")
+    has_scores = os.path.exists(dk)
+    if has_scores:
+        fig, axes = plt.subplots(1, 2, figsize=(11.4, 3.5),
+                                 gridspec_kw={"width_ratios": [1, 1]})
+        ax = axes[0]
+    else:
+        fig, ax = plt.subplots(figsize=(7.4, 3.3))
     y = list(range(len(d)))[::-1]
     colors = [F.STATUS["good"] if v <= 2.0 else F.STATUS["critical"]
               for v in d.rmsd]
@@ -482,15 +493,39 @@ def fig_redocking():
     ax.set_xlim(0, float(d.rmsd.max()) * 1.35)
     for yy, v in zip(y, d.rmsd):
         ax.text(v + 0.06, yy, f"{v:.2f}", va="center", fontsize=9, color=F.INK)
-    ax.annotate("설정을 7가지로 바꿔도 모두 실패했다. "
-                "따라서 도킹 점수로 후보를 거르지 않고 기록만 한다.",
-                xy=(0, -0.32), xycoords="axes fraction", fontsize=8.5,
+    ax.annotate("설정을 7가지로 바꿔도 모두 실패했다.",
+                xy=(0, -0.30), xycoords="axes fraction", fontsize=8.5,
                 color=F.INK2)
     F.tidy(ax, grid_axis="x")
+
+    srcs = ["experiment/redocking_sweep.csv"]
+    if has_scores:
+        ax = axes[1]
+        dr = pd.read_csv(dk)
+        ok = dr[dr.status == "ok"]
+        ref = -7.014  # 같은 설정으로 도킹한 브린졸아미드
+        ax.hist(ok.vina_score, bins=24, color=F.SERIES[0], edgecolor="white",
+                linewidth=0.6)
+        ax.axvline(ref, color=F.INK, linewidth=1.3, linestyle="--")
+        pct = 100 * (ok.vina_score < ref).mean()
+        ax.annotate(f"승인약 브린졸아미드 {ref:.1f}\n후보 {pct:.0f}%가 이보다 좋다",
+                    xy=(ref, ax.get_ylim()[1] * 0.97), xytext=(6, 0),
+                    textcoords="offset points", fontsize=8.6, color=F.INK,
+                    va="top", ha="left")
+        ax.set_xlabel("Vina 점수 (kcal/mol, 낮을수록 좋음)")
+        ax.set_ylabel("후보 수")
+        ax.set_title(f"점수로도 갈라내지 못한다 (n={len(ok):,})")
+        ax.annotate("승인약보다 좋은 점수를 거의 다 받아 버린다.\n"
+                    "따라서 도킹 점수로 거르지 않고 기록만 한다.",
+                    xy=(0, -0.30), xycoords="axes fraction", fontsize=8.5,
+                    color=F.INK2)
+        F.tidy(ax)
+        srcs.append("experiment/docking_results.csv")
+
     F.save(fig, "fig11_redocking.png")
     record("fig11_redocking.png",
-           "재도킹 검증. 7가지 설정 모두 2.0 Å 기준을 넘지 못했다",
-           ["experiment/redocking_sweep.csv"])
+           "도킹을 거르는 데 쓰지 않은 이유. 자세도 못 맞추고 점수로도 갈라내지 못한다",
+           srcs)
 
 
 # --- 그림 12. 최종 후보 구조 --------------------------------------------------
