@@ -96,3 +96,18 @@ CHEMBL4866381,NS(=O)(=O)c1ccc(-n2cc(COc3ccnc(N4CCCCC4)n3)nn2)cc1,ok,-8.805,163.1
 CHEMBL3558986,NS(=O)(=O)c1nnc(NS(=O)(=O)c2ccc(-[n+]3ccccc3)cc2)s1,ok,-7.832,114.8,
 CHEMBL3137780,C[C@H](CCC(=O)Oc1ccc2nc(S(N)(=O)=O)sc2c1)[C@H]1CC[C@H]2[C@@H]3C(=O)C[C@@H]4CC(=O)CC[C@]4(C)[C@H]3CC(=O)[C@]12C,timeout,,300.9,300초를 넘겨 중단했다
 CHEMBL4071251,COc1cc2c(cc1OC)C(c1ccc(F)cc1)N(C(=O)c1ccc(S(N)(=O)=O)cc1)CC2,ok,-9.202,188.0,
+CHEMBL3608885,Cc1ncc(-c2ccc(S(N)(=O)=O)s2)o1,ok,-6.622,30.6,
+CHEMBL3608884,COc1ccc(-c2cnc(C(=O)N3CCOCC3)o2)cc1S(N)(=O)=O,ok,-7.845,89.5,
+CHEMBL5169626,COc1cc(OC)c(C2CC(c3cccs3)=NN2c2ccc(S(N)(=O)=O)cc2)cc1OC,ok,-8.228,181.8,
+CHEMBL4644942,NS(=O)(=O)c1ccc(N2C(=O)CC/C2=C\C(=O)c2ccc([N+](=O)[O-])cc2Cl)cc1,ok,-8.754,126.2,
+CHEMBL343916,NS(=O)(=O)c1nc2ccc(NC(=O)c3c(F)c(F)c(F)c(F)c3F)cc2s1,ok,-8.512,77.0,
+CHEMBL1185544,Cc1c2cc(c(C)[n+]1-c1ccc(S(=O)(=O)Nc3nnc(S(N)(=O)=O)s3)cc1)CCCCCCCCC2,timeout,,300.7,300초를 넘겨 중단했다
+CHEMBL5556703,COc1ccc(C(=O)C2CC2c2ccc(N3C(=O)[C@@H]4[C@@H]5C=C[C@@H]([C@H]6C[C@@H]56)[C@@H]4C3=O)c(F)c2)cc1Cl,ok,-8.703,203.7,
+CHEMBL4464763,NS(=O)(=O)c1ccc(-c2noc(-c3ccc(Cl)c(Cl)c3)n2)cc1,ok,-8.218,66.7,
+CHEMBL427329,NS(=O)(=O)c1nnc(NS(=O)(=O)c2ccc(N/C(S)=N/c3ccccc3F)cc2)s1,ok,-8.003,219.5,
+CHEMBL2377018,COc1ccc(C2C(C#N)C(=O)N=C3SC(S(N)(=O)=O)=NN32)cc1OC,ok,-7.106,91.6,
+CHEMBL561779,O=C(Nc1ccc(Cl)cc1Cl)c1ccc(N2C(=O)[C@@H]3[C@H](C2=O)[C@@H]2C=C[C@H]3C2)cc1,ok,-8.728,100.9,
+CHEMBL445650,NS(=O)(=O)c1nnc(NS(=O)(=O)c2ccc(N/C(S)=N/Nc3c(F)c(F)c(F)c(F)c3F)cc2)s1,timeout,,300.3,300초를 넘겨 중단했다
+CHEMBL1192134,COCCOCCN(CCOC)C(C)c1cc2cc(S(N)(=O)=O)sc2s1,ok,-6.058,224.0,
+CHEMBL4064130,O=C(CSc1nnc(Nc2ccccc2)s1)N/N=C/c1ccc(-c2cccc(Cl)c2)o1,ok,-7.853,249.2,
+CHEMBL3608886,NS(=O)(=O)c1ccc(-c2cnc(C3CC3)o2)s1,ok,-6.786,45.7,

@@ -53,18 +53,21 @@ description: 녹내장 표적 CA2(탄산무수화효소 II) 가상 스크리닝 
 
 아래 차례를 그대로 따른다. 쪽수는 목표이며 합계 12쪽 안쪽을 지킨다.
 
-| 절 | 제목 | 쪽 | 반드시 쓸 근거 파일 | 넣을 그림 |
+| 절 | 제목 | 쪽 | 반드시 쓸 근거 파일 | 넣을 그림 (파일 이름 그대로) |
 |---|---|---|---|---|
 | 1 | 질병과 표적 선정 | 1.5 | `target_selection.csv`, `target_selection_sources.csv` | — |
-| 2 | 선별 설계와 계산 자원 | 1.5 | `model_registry.csv`, `compute_budget.csv`, `compute_counterfactual.csv` | fig10 |
-| 3 | 쓴 모델과 고른 이유 | 2.5 | `model_lgbm_metrics.csv`, `model_chemprop_metrics.csv`, `model_solubility_metrics.csv`, `model_agreement.csv` | fig03, fig09, fig04 |
-| 4 | 판정 기준을 정한 근거 | 1.5 | `filter_selection_positive_controls.csv`, `activity_scale_agreement.csv`, `admet_threshold_calibration.csv` | fig01, fig02, fig05 |
-| 5 | 단계별 결과 | 1.5 | `counts_funnel.csv`, `stage2_score_histogram.csv` | fig07, fig06 |
-| 6 | 깔때기가 작동했는지 확인 | 1.5 | `enrichment_validation.csv`, `final_candidates_novelty.csv` | fig08 |
-| 7 | 도킹과 그 한계 | 1 | `redocking_validation.csv`, `redocking_sweep.csv` | fig11 |
-| 8 | 최종 후보 | 1.5 | `final_candidates.csv`, `final_candidates_novelty.csv` | fig12 |
-| 9 | 화학 공간 확장 | 1 | `counts_generated.csv`, `chemical_space_comparison.csv` | fig13 |
+| 2 | 선별 설계와 계산 자원 | 1.5 | `model_registry.csv`, `compute_budget.csv`, `compute_counterfactual.csv` | `fig10_compute_budget.png` |
+| 3 | 쓴 모델과 고른 이유 | 2.5 | `model_lgbm_metrics.csv`, `model_chemprop_metrics.csv`, `model_solubility_metrics.csv`, `model_agreement.csv` | `fig03_activity_model.png`, `fig09_model_comparison.png`, `fig04_solubility_model.png` |
+| 4 | 판정 기준을 정한 근거 | 1.5 | `filter_selection_positive_controls.csv`, `activity_scale_agreement.csv`, `admet_threshold_calibration.csv` | `fig01_filter_calibration.png`, `fig02_scale_agreement.png`, `fig05_admet_calibration.png` |
+| 5 | 단계별 결과 | 1.5 | `counts_funnel.csv`, `stage2_score_histogram.csv` | `fig07_funnel.png`, `fig06_score_distribution.png` |
+| 6 | 깔때기가 작동했는지 확인 | 1.5 | `enrichment_validation.csv`, `final_candidates_novelty.csv` | `fig08_enrichment.png` |
+| 7 | 도킹과 그 한계 | 1 | `redocking_validation.csv`, `redocking_sweep.csv` | `fig11_redocking.png` |
+| 8 | 최종 후보 | 1.5 | `final_candidates.csv`, `final_candidates_novelty.csv` | `fig12_final_structures.png` |
+| 9 | 화학 공간 확장 | 1 | `counts_generated.csv`, `chemical_space_comparison.csv` | `fig13_chemical_space.png` |
 | 10 | 한계와 하지 않은 것 | 0.5 | `models_not_used.csv` | — |
+
+그림은 모두 13장이다. 위 표에 13장이 한 번씩만 나온다. 같은 그림을 두 번 넣지
+않고, 표에 없는 그림을 지어내지 않는다.
 
 ## 각 절에서 반드시 말할 것
 
@@ -136,6 +139,8 @@ description: 녹내장 표적 CA2(탄산무수화효소 II) 가상 스크리닝 
 형식은 저장소의 스크립트가 처리한다.** 그래야 다시 실행해도 같은 문서가 나온다.
 
 **1단계.** `report/final.md`에 보고서 본문을 쓴다. 쓸 수 있는 표기는 다음이 전부다.
+아래는 **표기법을 보이는 예시**일 뿐이다. 어떤 그림을 어느 절에 넣을지는 위
+2절의 표를 따른다.
 
 ```
 # 보고서 제목
