@@ -14,20 +14,43 @@ AutoDock Vina 1.2.5를 쓴다. 두 프로그램 모두 점수는 실험 결합�
   python dock_vina.py --ligands experiment/stage4_for_docking.csv --out experiment/docking_results.csv
 """
 import argparse, csv, json, os, re, shutil, subprocess, sys, tempfile, time
+
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXP = os.path.join(HERE, "experiment")
 STRUCT = os.path.join(HERE, "structures")
-VINA = os.path.join(HERE, "tools", "vina.exe")
-OBABEL = r"C:\Users\csb75\anaconda3\envs\vscreen\Library\bin\obabel.exe"
+def _find(exe, env_var, hints):
+    """실행파일을 찾는다. 다른 PC에서도 돌아가야 하므로 경로를 박아 두지 않는다.
+
+    찾는 순서: 환경 변수 → 지금 쓰는 파이썬 옆 → PATH.
+    """
+    v = os.environ.get(env_var)
+    if v and os.path.exists(v):
+        return v
+    base = os.path.dirname(sys.executable)
+    for h in hints:
+        p = os.path.normpath(os.path.join(base, h))
+        if os.path.exists(p):
+            return p
+    found = shutil.which(exe)
+    return found or exe
+
+
+VINA = os.environ.get("VINA_EXE") or os.path.join(HERE, "tools", "vina.exe")
+OBABEL = _find("obabel", "OBABEL_EXE",
+               [r"Library\bin\obabel.exe", "obabel.exe", r"bin/obabel"])
 PDB_ID = "4M2R"
 EXHAUSTIVENESS = 16
 SEED = 13
 
 
-def run(cmd, **kw):
-    return subprocess.run(cmd, capture_output=True, text=True, timeout=1800, **kw)
+PER_LIGAND_TIMEOUT = 300  # 초. 이 시간을 넘긴 분자는 실패로 적고 넘어간다.
+
+
+def run(cmd, timeout=1800, **kw):
+    return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
+                          **kw)
 
 
 def prepare_receptor():
@@ -127,7 +150,8 @@ def parse_vina(stdout, out_pdbqt):
 
 
 def dock_one(args):
-    name, smi, receptor, centre, size, keep_dir = args
+    name, smi, receptor, centre, size, keep_dir, *rest = args
+    exh = rest[0] if rest else EXHAUSTIVENESS
     t0 = time.time()
     work = keep_dir or tempfile.mkdtemp(prefix="dock_")
     try:
@@ -137,13 +161,21 @@ def dock_one(args):
                     "vina_score": "", "seconds": round(time.time() - t0, 1),
                     "note": err}
         out = os.path.join(work, f"{name}_out.pdbqt")
-        r = run([VINA, "--receptor", receptor, "--ligand", lig, "--out", out,
-                 "--center_x", str(centre[0]), "--center_y", str(centre[1]),
-                 "--center_z", str(centre[2]),
-                 "--size_x", str(size[0]), "--size_y", str(size[1]),
-                 "--size_z", str(size[2]),
-                 "--exhaustiveness", str(EXHAUSTIVENESS), "--seed", str(SEED),
-                 "--cpu", "1", "--num_modes", "9"])
+        try:
+            r = run([VINA, "--receptor", receptor, "--ligand", lig, "--out", out,
+                     "--center_x", str(centre[0]), "--center_y", str(centre[1]),
+                     "--center_z", str(centre[2]),
+                     "--size_x", str(size[0]), "--size_y", str(size[1]),
+                     "--size_z", str(size[2]),
+                     "--exhaustiveness", str(exh), "--seed", str(SEED),
+                     "--cpu", "1", "--num_modes", "9"],
+                    timeout=PER_LIGAND_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            # 회전 가능한 결합이 많은 분자는 아주 오래 걸린다. 한 분자가 전체를
+            # 붙잡지 않도록 끊고, 끊었다는 사실을 그대로 적는다.
+            return {"id": name, "smiles": smi, "status": "timeout",
+                    "vina_score": "", "seconds": round(time.time() - t0, 1),
+                    "note": f"{PER_LIGAND_TIMEOUT}초를 넘겨 중단했다"}
         score = parse_vina(r.stdout, out)
         if score is None:
             return {"id": name, "smiles": smi, "status": "docking_failed",
@@ -346,6 +378,9 @@ def main():
     ap.add_argument("--out", default=os.path.join(EXP, "docking_results.csv"))
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--exhaustiveness", type=int, default=EXHAUSTIVENESS,
+                    help="탐색량. 재도킹 검증에서 16·32·64 모두 같은 결과였으므로, "
+                         "기록용 대량 도킹에는 낮춰도 된다")
     a = ap.parse_args()
 
     if not os.path.exists(VINA):
@@ -370,27 +405,50 @@ def main():
     print(f"도킹 대상 {len(rows):,}개 · 작업자 {a.workers} · "
           f"상자 중심 {centre} 크기 {size}")
 
-    jobs = [(r["id"], r["smiles"], receptor, centre, size, None) for r in rows]
+    jobs = [(r["id"], r["smiles"], receptor, centre, size, None,
+             a.exhaustiveness) for r in rows]
     done, t0 = [], time.time()
-    with ProcessPoolExecutor(a.workers) as ex:
-        futs = {ex.submit(dock_one, j): j[0] for j in jobs}
-        for i, fut in enumerate(as_completed(futs), 1):
-            done.append(fut.result())
-            if i % 10 == 0 or i == len(jobs):
-                el = time.time() - t0
-                print(f"  {i}/{len(jobs)} · {el:.0f}s · 남은 예상 "
-                      f"{el/i*(len(jobs)-i)/60:.1f}분", flush=True)
+    fields = ["id", "smiles", "status", "vina_score", "seconds", "note"]
+    print(f"탐색량 {a.exhaustiveness} · 분자당 제한시간 {PER_LIGAND_TIMEOUT}초")
+
+    # 결과를 끝에 한 번에 쓰면 중간에 멈췄을 때 전부 잃는다. 한 건씩 바로 적는다.
+    partial = a.out + ".partial"
+    with open(partial, "w", newline="", encoding="utf-8-sig") as pf:
+        pw = csv.DictWriter(pf, fieldnames=fields)
+        pw.writeheader()
+        with ProcessPoolExecutor(a.workers) as ex:
+            futs = {ex.submit(dock_one, j): j[0] for j in jobs}
+            for i, fut in enumerate(as_completed(futs), 1):
+                try:
+                    res = fut.result()
+                except Exception as e:
+                    # 한 분자가 터져도 나머지는 계속 간다. 터진 사실을 적는다.
+                    res = {"id": futs[fut], "smiles": "", "status": "worker_error",
+                           "vina_score": "", "seconds": "",
+                           "note": f"{type(e).__name__}: {e}"[:200]}
+                done.append(res)
+                pw.writerow(res)
+                pf.flush()
+                if i % 10 == 0 or i == len(jobs):
+                    el = time.time() - t0
+                    print(f"  {i}/{len(jobs)} · {el:.0f}s · 남은 예상 "
+                          f"{el / i * (len(jobs) - i) / 60:.1f}분", flush=True)
 
     ok = [d for d in done if d["status"] == "ok"]
     done.sort(key=lambda d: (d["status"] != "ok",
                              d["vina_score"] if d["status"] == "ok" else 0))
     with open(a.out, "w", newline="", encoding="utf-8-sig") as f:
-        w = csv.DictWriter(f, fieldnames=["id", "smiles", "status", "vina_score",
-                                          "seconds", "note"])
+        w = csv.DictWriter(f, fieldnames=fields)
         w.writeheader()
         w.writerows(done)
-    print(f"\n성공 {len(ok)}개 / 실패 {len(done)-len(ok)}개 · 저장 {a.out}")
-    print("실패한 계산도 status 열에 그대로 남겼다")
+    os.remove(partial)
+
+    from collections import Counter
+    tally = Counter(d["status"] for d in done)
+    print(f"\n성공 {len(ok)}개 / 전체 {len(done)}개")
+    for st, n in tally.most_common():
+        print(f"  {st}: {n}")
+    print(f"저장 {a.out} · 실패와 시간 초과도 status 열에 그대로 남겼다")
 
 
 if __name__ == "__main__":

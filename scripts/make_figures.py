@@ -546,7 +546,7 @@ def fig_chemical_space():
     ax.set_xlabel("예측 pChEMBL")
     ax.set_ylabel("분자 수")
     ax.set_title("새로 만든 분자의 점수 분포")
-    ax.legend(loc="upper left", fontsize=8.5)
+    ax.legend(loc="upper right", fontsize=8.5)
     F.tidy(ax)
 
     ax = axes[1]
@@ -554,12 +554,14 @@ def fig_chemical_space():
     vals = [s4.scaffold.nunique(), gen.scaffold.nunique(), new_scaf]
     names = ["ChEMBL 상위 후보", "새로 만든 분자", "그중 ChEMBL 후보에\n없던 새 골격"]
     colors = [F.SERIES[0], F.SERIES[1], F.SERIES[2]]
-    bars = ax.bar(names, vals, color=colors, width=0.5)
+    xs = list(range(len(names)))
+    bars = ax.bar(xs, vals, color=colors, width=0.5)
     for b, v in zip(bars, vals):
         ax.text(b.get_x() + b.get_width() / 2, v + max(vals) * 0.02, f"{v:,}",
                 ha="center", fontsize=10, color=F.INK)
     ax.set_ylabel("서로 다른 골격 수")
     ax.set_ylim(0, max(vals) * 1.2)
+    ax.set_xticks(xs)
     ax.set_xticklabels(names, fontsize=8.5)
     ax.set_title("구조의 다양성")
     F.tidy(ax)

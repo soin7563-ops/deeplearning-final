@@ -27,7 +27,31 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXP = os.path.join(HERE, "experiment")
 DATA = os.path.join(HERE, "data")
 MODELS = os.path.join(HERE, "models")
-CHEMPROP_EXE = r"C:\Users\csb75\anaconda3\envs\vsgnn\Scripts\chemprop.exe"
+def _chemprop_exe():
+    """Chemprop 실행파일을 찾는다. 경로를 박아 두면 다른 PC에서 못 쓴다.
+
+    Chemprop은 RDKit 버전을 바꿔 버려 별도 환경(vsgnn)에 설치했다. 그래서
+    지금 돌고 있는 파이썬과 다른 곳에 있다. 환경 변수로 지정할 수 있게 한다.
+    """
+    import shutil
+    v = os.environ.get("CHEMPROP_EXE")
+    if v and os.path.exists(v):
+        return v
+    found = shutil.which("chemprop")
+    if found:
+        return found
+    # 같은 conda 폴더 안의 이웃 환경을 찾아본다.
+    # sys.executable = ...\envs\vscreen\python.exe 이므로 두 번 올라가면 envs다.
+    envs = os.path.dirname(os.path.dirname(sys.executable))
+    for name in ("vsgnn", "chemprop"):
+        for sub in ("Scripts/chemprop.exe", "bin/chemprop"):
+            p = os.path.normpath(os.path.join(envs, name, sub))
+            if os.path.exists(p):
+                return p
+    return "chemprop"
+
+
+CHEMPROP_EXE = _chemprop_exe()
 CKPT = os.path.join(MODELS, "chemprop", "model_0", "best.pt")
 
 

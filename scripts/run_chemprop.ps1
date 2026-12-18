@@ -7,8 +7,13 @@
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$py   = "C:\Users\csb75\anaconda3\envs\vsgnn\python.exe"
-$cp   = "C:\Users\csb75\anaconda3\envs\vsgnn\Scripts\chemprop.exe"
+# 경로를 박아 두면 다른 PC에서 못 쓴다. 환경 변수로 지정할 수 있게 하고,
+# 없으면 PATH에서 찾는다. Chemprop은 RDKit 버전 충돌 때문에 별도 환경에 있다.
+$py = if ($env:VSGNN_PYTHON) { $env:VSGNN_PYTHON } else { (Get-Command python).Source }
+$cp = if ($env:CHEMPROP_EXE) { $env:CHEMPROP_EXE } else { (Get-Command chemprop).Source }
+if (-not $cp) { throw "chemprop을 찾지 못했다. CHEMPROP_EXE 환경 변수로 지정해라." }
+Write-Output "python : $py"
+Write-Output "chemprop: $cp"
 
 & $py -I (Join-Path $PSScriptRoot 'prep_chemprop_input.py')
 
