@@ -1,0 +1,14 @@
+﻿file,title,sources
+fig01_filter_calibration.png,구조 경보 필터 선정 근거. Brenk는 승인약을 탈락시켜 채택하지 않았다,experiment/filter_selection_positive_controls.csv
+fig02_scale_agreement.png,Ki·IC50·Kd 사이의 일치도. Kd는 합치지 않기로 한 근거,experiment/activity_scale_agreement.csv
+fig03_activity_model.png,활성 예측 모델의 골격 분할 성능과 기준선 비교,experiment/model_lgbm_test_pred.csv; experiment/model_lgbm_metrics.csv
+fig04_solubility_model.png,ESOL 자료 골격 분할에서 MLP와 LightGBM 비교,experiment/model_solubility_metrics.csv
+fig05_admet_calibration.png,ADMET 판정 기준 보정. 확률 0.5를 쓰면 승인약 대부분이 탈락한다,experiment/admet_threshold_calibration.csv
+fig06_score_distribution.png,1단계 통과 분자 전체의 활성 예측 점수 분포와 상위 선택 기준,experiment/stage2_score_histogram.csv; experiment/counts_stage2.csv
+fig07_funnel.png,단계별로 남은 후보 수,experiment/counts_funnel.csv
+fig08_enrichment.png,단계별 농축 배수. 학습에 쓰지 않은 활성 분자만으로 계산,experiment/enrichment_validation.csv
+fig09_model_comparison.png,지문 기반 모델과 그래프 신경망의 성능·예측 비교,experiment/model_lgbm_metrics.csv; experiment/model_chemprop_metrics.csv
+fig10_compute_budget.png,"단계별 계산 비용과, 깔때기를 쓰지 않았을 때의 소요 시간",experiment/compute_budget.csv; experiment/compute_counterfactual.csv
+fig11_redocking.png,재도킹 검증. 7가지 설정 모두 2.0 Å 기준을 넘지 못했다,experiment/redocking_sweep.csv
+fig12_final_structures.png,최종 후보 상위 8개의 구조. 색칠한 부분은 아연에 붙는 1차 설폰아미드,experiment/final_candidates.csv
+fig13_chemical_space.png,ChEMBL 후보와 새로 만든 분자의 점수 분포 및 골격 다양성 비교,experiment/generated_molecules.csv; experiment/chemical_space_comparison.csv

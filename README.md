@@ -1,0 +1,207 @@
+# 녹내장 표적 CA2 가상 스크리닝
+
+딥러닝 기말 프로젝트. ChEMBL 전체 2,897,819개 화합물에서 출발해 녹내장 치료
+표적인 **탄산무수화효소 II(CA2, CHEMBL205)**에 대한 후보 화합물을 추렸다.
+
+이 저장소의 모든 숫자는 실제로 돌린 계산에서 나온 것이다. 실패한 계산도
+그대로 남겼다.
+
+## 한 문장 요약
+
+GPU 없는 노트북에서, 분자 하나당 계산 비용이 싼 모델부터 차례로 써서 290만 개를
+30개로 줄였다. 모든 판정 기준은 **승인된 약으로 먼저 검증한 뒤** 정했다.
+
+## 결과 요약
+
+| 항목 | 값 | 근거 파일 |
+|---|---|---|
+| 출발 화합물 | 2,897,819 | `experiment/counts_funnel.csv` |
+| 최종 후보 | 30 | `experiment/final_candidates.csv` |
+| 농축 배수(학습에 쓰지 않은 활성 분자 기준) | 102배 | `experiment/enrichment_validation.csv` |
+| 활성 예측 성능(처음 보는 골격) | MAE 0.710 log | `experiment/model_lgbm_metrics.csv` |
+| 재도킹 검증 | **실패** (RMSD 3.38 Å, 기준 2.0 Å) | `experiment/redocking_sweep.csv` |
+| 총 계산량 | 34.1 코어·시간 | `experiment/compute_budget.csv` |
+
+### 뜻하지 않게 얻은 검증
+
+모델이 227만 개 중 **1위와 3위**로 올린 두 분자는, 학습 자료에 들어 있지 않았는데
+ChEMBL에 CA2 저해 활성이 이미 보고돼 있었다. 학습 자료는 pChEMBL 값이 있는
+기록만 모았고, 이 두 분자는 그 값이 비어 있어 빠졌기 때문이다.
+
+| 화합물 | 모델 순위 | 예측 pChEMBL | 실측 | 오차 |
+|---|---|---|---|---|
+| CHEMBL3608873 | 1위 | 10.53 | Ki 0.009 nM (pKi 11.05) | 0.53 log |
+| CHEMBL3608874 | 3위 | 9.90 | Ki 0.008 nM (pKi 11.10) | 1.20 log |
+
+두 건뿐이라 통계적 근거로 삼기에는 표본이 작다. 다만 평균 오차 0.86 log는
+시험 집합 MAE 0.710과 같은 수준이다. 근거: `experiment/final_candidates_novelty.csv`
+
+## 폴더 구성
+
+```
+experiment/   계산 결과 전부. 단계별 개수, 모델 성능, 판정 근거, 실패 기록
+figures/      보고서용 그림 13장과 목록(figure_index.csv)
+skill/        Solar가 읽고 보고서를 쓰는 SKILL.md
+report/       생성된 보고서
+scripts/      위 결과를 만든 코드
+models/       학습한 모델 파일
+structures/   PDB 구조와 도킹 입력
+data/         내려받은 원자료 (용량이 커 저장소에서 제외)
+```
+
+## 설계 원칙: 싼 것부터
+
+GPU도 Docker도 없는 PC에서 했다. 그래서 "무엇이 가장 정확한가"가 아니라
+"한정된 계산량을 어디에 쓸 것인가"로 설계했다.
+
+| 단계 | 모델 | 분자 하나당 코어·초 | 처리한 수 |
+|---|---|---|---|
+| 1 | RDKit 규칙 필터 | 0.0137 | 2,897,819 |
+| 2 | LightGBM 활성 예측 | 0.0035 | 2,274,525 |
+| 3 | 골격 다양화 | 0.00006 | 50,000 |
+| 4 | Chemprop D-MPNN | 0.0024 | 20,000 |
+| 5 | ADMET-AI | 0.024 | 2,000 |
+| 6 | AutoDock Vina 도킹 | 62 | 300 |
+
+도킹은 가장 싼 단계보다 분자당 **100만 배** 비싸다. 227만 개 전부에 돌렸다면
+14코어로 **117일**이 걸린다. 그래서 맨 뒤에 두고 300개만 돌렸다.
+근거: `experiment/compute_counterfactual.csv`
+
+## 기준을 정한 방법
+
+임의로 정하지 않았다. 승인된 약을 넣어 보고, 그 약들이 통과하는 기준만 썼다.
+
+| 기준 후보 | 결과 | 결정 |
+|---|---|---|
+| Brenk 구조 경보 | 승인약 7종 중 2종 탈락 (브린졸아미드 포함) | **쓰지 않음** |
+| PAINS 경보 | 7종 모두 통과 | 씀 |
+| Ro5 위반 ≤ 1 | 7종 모두 통과 | 씀 |
+| ADMET 확률 0.5 | 승인약 8종 중 **7종 탈락** | **쓰지 않음** |
+| ADMET 승인약 대비 백분위 ≤ 90 | 8종 모두 통과 | 씀 |
+| Ki + IC50 병합 | 90.0% 가 1 log 이내 일치 | 합침 |
+| Kd 병합 | 55.8% 만 일치 | **뺌** |
+
+근거: `experiment/filter_selection_positive_controls.csv`,
+`admet_threshold_calibration.csv`, `activity_scale_agreement.csv`
+
+## 하지 않은 것과 그 이유
+
+| 쓰지 않은 것 | 이유 |
+|---|---|
+| GNINA | NVIDIA GPU와 Docker가 필요하다. 배포 이미지(23.6 GB)도 받지 못했다. CPU용 AutoDock Vina로 대체했다 |
+| REINVENT | PyPI에 없고, 저장소에 사전학습 모델이 들어 있지 않다(Zenodo 별도 배포). 남은 일정 안에 별도 환경까지 꾸리기 어려워, BRICS 조각 재조합으로 대신했다 |
+| 도킹 점수를 거르는 데 쓰기 | 재도킹 검증에 실패했다. 설정 7가지를 모두 시도했으나 RMSD 3.26~3.38 Å로 기준(2.0 Å)을 넘지 못했다 |
+
+전체 목록: `experiment/models_not_used.csv`
+
+## 다시 돌리는 방법
+
+### 1. 환경
+
+conda 환경 세 개를 쓴다. Chemprop이 RDKit 버전을 바꿔 버리기 때문에 분리했다.
+
+```powershell
+conda create -n vscreen  python=3.11 -y
+conda activate vscreen
+pip install rdkit==2026.3.5 numpy pandas scikit-learn lightgbm scipy matplotlib meeko gemmi
+conda install -c conda-forge openbabel -y
+
+conda create -n vsgnn   python=3.11 -y   # Chemprop 전용
+conda activate vsgnn
+pip install chemprop==2.3.1
+
+conda create -n vsadmet python=3.11 -y   # ADMET-AI 전용
+conda activate vsadmet
+pip install admet-ai==2.0.1
+```
+
+AutoDock Vina 1.2.5 실행파일을 `tools/vina.exe`에 둔다.
+
+### 2. 자료 내려받기
+
+```powershell
+# ChEMBL 37 구조 파일 (약 292 MB)
+.\scripts\fetch_chembl.ps1
+python -I scripts\make_id_smiles.py        # 2,897,819행 확인
+python -I scripts\fetch_ca2_activity.py    # CA2 활성 기록
+python -I scripts\fetch_structure.py       # 4M2R 등 PDB 구조
+```
+
+### 3. 표적 선정 근거와 자료 준비
+
+```powershell
+python -I scripts\target_selection.py
+python -I scripts\prep_activity_dataset.py
+python -I scripts\check_positive_controls.py
+```
+
+### 4. 모델 학습
+
+```powershell
+python -I scripts\train_lgbm_activity.py
+python -I scripts\train_solubility.py
+powershell -File scripts\run_chemprop.ps1        # vsgnn 환경
+```
+
+### 5. 단계별 선별
+
+```powershell
+python -I scripts\stage1_filter.py --workers 16
+python -I scripts\stage2_lgbm_score.py --workers 14
+python -I scripts\stage3_diversify.py
+python -I scripts\stage4_chemprop_rescore.py
+python -I scripts\stage5_admet.py --input experiment\stage4_rescored.csv   # vsadmet 환경
+python -I scripts\dock_vina.py --redock
+python -I scripts\dock_vina.py --redock-sweep
+python -I scripts\dock_vina.py --ligands experiment\stage6_for_docking.csv --out experiment\docking_results.csv --workers 14
+```
+
+### 6. 검증·정리·그림
+
+```powershell
+python -I scripts\validate_enrichment.py
+python -I scripts\build_final_candidates.py
+python -I scripts\check_candidate_novelty.py
+python -I scripts\expand_chemical_space.py
+python -I scripts\build_model_registry.py
+python -I scripts\build_counts_summary.py
+python -I scripts\make_figures.py
+```
+
+`expand_chemical_space.py`는 두 번 돌려도 같은 파일이 나온다(해시로 확인함).
+
+### 7. 보고서 생성
+
+OpenCode에서 Solar에 인증한 뒤(`/login` 또는 `/connect`; **API 키를 파일이나
+출력에 남기지 않는다**), 저장소 루트에서 실행한다.
+
+```powershell
+opencode run --model upstage/solar-pro4 "skill/screening-report/SKILL.md를 읽고 그 지시대로 보고서를 작성해 report/final.docx로 저장해라."
+```
+
+`opencode.json`에 `skills.paths: ["./skill"]`을 넣으면 스킬로 바로 부를 수 있다.
+
+## 수업 실습 코드와 대조
+
+교수님이 배포한 `screen.py`·`predict.py`를 고치지 않고 그대로 돌려,
+교안의 숫자가 재현되는지 먼저 확인했다.
+
+| 항목 | 교안 | 이 저장소 |
+|---|---|---|
+| 배포 파일 전체 행 | 2,897,819 | 2,897,819 |
+| 고정 해시 표본 | 512 | 512 |
+| Ro5 위반 ≤ 1 | 453 | 453 |
+| 골격별 대표 | 442 | 442 |
+| 용해도 MAE | 0.70 | 0.70 |
+
+내부 txt의 sha256: `dac8af44afb68c7fa7e84c055a6ffd485004850866023d31e81c26ef259420a7`
+
+## 한계
+
+- 여기 있는 값은 **전부 예측이다.** 실험으로 확인한 결합력도 안전성도 아니다.
+- 도킹 점수는 결합 자유에너지가 아니며, 이 연구에서는 검증에 실패해 후보를
+  거르는 데 쓰지 않았다.
+- 활성 예측 모델의 성능은 시험 집합에서 잰 값이다. 학습 자료와 화학적으로 먼
+  분자에서는 그 성능이 보장되지 않는다.
+- ADMET의 AMES·DILI·발암성 지표는 승인된 CA2 억제제 자신이 높은 값을 받는다.
+  설폰아미드 계열에 치우친 것으로 보여 탈락 기준으로 쓰지 않고 기록만 했다.

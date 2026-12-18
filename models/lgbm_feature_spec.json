@@ -1,0 +1,20 @@
+{
+  "fp_bits": 2048,
+  "fp_radius": 2,
+  "descriptors": [
+    "MW",
+    "cLogP",
+    "HBD",
+    "HBA",
+    "TPSA",
+    "RotB",
+    "Rings",
+    "ArRings",
+    "HeavyAtoms",
+    "FracCSP3",
+    "MolMR",
+    "HeteroAtoms"
+  ],
+  "seed": 13,
+  "best_iteration": 1005
+}

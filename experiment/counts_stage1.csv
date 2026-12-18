@@ -1,0 +1,9 @@
+﻿stage,n,note
+배포 파일 전체 행,2897819,chembl_37_chemreps.txt.gz 유래
+parse_fail 제외 후,2897816,RDKit 해석 실패 3개 제외
+mixture 제외 후,2777091,"염·혼합물 120,725개 제외"
+bad_element 제외 후,2776593,허용 원소 밖 498개 제외
+duplicate 제외 후,2776474,표준 SMILES 중복 119개 제외
+ro5_fail 제외 후,2404017,"Ro5 위반 2개 이상 372,457개 제외"
+alert 제외 후,2274525,"PAINS 경보 129,492개 제외"
+1단계 통과,2274525,scaffold 계산 완료

@@ -1,0 +1,2 @@
+﻿pdb_id,ligand_code,ligand_smiles,program,version,exhaustiveness,seed,box_centre,box_size,vina_score_kcal_mol,heavy_atom_rmsd_A,threshold_A,verdict,status,note
+4M2R,BZ1,CCN[C@H]1CN(CCCOC)S(=O)(=O)c2sc(S(N)(=O)=O)cc21,AutoDock Vina,1.2.5,16,13,"[17.381, 4.419, 14.431]","[20.0, 20.0, 20.0]",-7.014,3.381,2.0,실패,ok,RMSD는 같은 원소끼리 거리가 최소가 되도록 짝지어 계산했다. 실제 값보다 작게 나올 수 있는 낙관적인 값이다. 

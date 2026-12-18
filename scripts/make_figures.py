@@ -1,0 +1,594 @@
+"""보고서에 넣을 그림을 만든다.
+
+입력 파일이 아직 없는 그림은 건너뛰고 그 사실을 알린다. 파이프라인이 진행될
+때마다 다시 실행하면 가능한 그림이 늘어난다.
+만든 그림의 목록과 설명, 자료 출처는 figures/figure_index.csv에 남긴다.
+"""
+import csv, os, sys
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from scipy.stats import spearmanr
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import figstyle as F
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+EXP = os.path.join(HERE, "experiment")
+F.apply()
+INDEX = []
+
+
+def need(*names):
+    paths = [os.path.join(EXP, n) for n in names]
+    missing = [n for n, p in zip(names, paths) if not os.path.exists(p)]
+    if missing:
+        print(f"  건너뜀 (입력 없음: {', '.join(missing)})")
+        return None
+    return paths
+
+
+def record(name, title, sources):
+    INDEX.append({"file": name, "title": title, "sources": "; ".join(sources)})
+
+
+# --- 그림 1. 필터 선정 근거: 승인약이 통과하는가 -----------------------------
+def fig_filter_calibration():
+    print("그림 1 · 필터 선정 근거")
+    p = need("filter_selection_positive_controls.csv")
+    if not p:
+        return
+    d = pd.read_csv(p[0])
+    fig, ax = plt.subplots(figsize=(7.6, 2.9))
+    rules = ["ro5_pass", "pains_pass", "brenk_pass"]
+    labels = ["Ro5 위반 ≤ 1", "PAINS 경보", "Brenk 경보"]
+    n = len(d)
+    vals = [int(d[r].sum()) for r in rules]
+    colors = [F.STATUS["good"] if v == n else F.STATUS["critical"] for v in vals]
+    bars = ax.barh(labels, vals, color=colors, height=0.34)
+    ax.set_xlim(0, n * 1.5)
+    ax.set_xticks(range(0, n + 1))
+    ax.set_xlabel(f"승인된 CA2 억제제 {n}종 중 통과한 수")
+    ax.set_title("승인된 약을 떨어뜨리는 필터는 쓸 수 없다")
+    for b, v in zip(bars, vals):
+        ax.text(v + 0.12, b.get_y() + b.get_height() / 2,
+                f"{v}/{n}" + ("" if v == n else "  ← 채택하지 않음"),
+                va="center", fontsize=9.5, color=F.INK)
+    dropped = d.loc[d.brenk_pass == 0, ["drug", "brenk_rule"]]
+    note = " · ".join(f"{r.drug} ({r.brenk_rule[:26]})" for r in dropped.itertuples())
+    ax.annotate("Brenk 탈락: " + note, xy=(0, -0.50), xycoords="axes fraction",
+                fontsize=8.5, color=F.INK2)
+    F.tidy(ax, grid_axis="x")
+    F.save(fig, "fig01_filter_calibration.png")
+    record("fig01_filter_calibration.png",
+           "구조 경보 필터 선정 근거. Brenk는 승인약을 탈락시켜 채택하지 않았다",
+           ["experiment/filter_selection_positive_controls.csv"])
+
+
+# --- 그림 2. 활성 척도를 합쳐도 되는가 ---------------------------------------
+def fig_scale_agreement():
+    print("그림 2 · 활성 척도 일치도")
+    p = need("activity_scale_agreement.csv")
+    if not p:
+        return
+    d = pd.read_csv(p[0]).dropna(subset=["within_1_log_pct"])
+    fig, ax = plt.subplots(figsize=(7.0, 2.9))
+    colors = [F.STATUS["good"] if v >= 80 else F.STATUS["critical"]
+              for v in d.within_1_log_pct]
+    ylab = [f"{r.pair}\n겹치는 구조 {int(r.n)}개 · MAE {r.mae:.2f}"
+            for r in d.itertuples()]
+    bars = ax.barh(ylab, d.within_1_log_pct, color=colors, height=0.34)
+    ax.axvline(80, color=F.INK2, linewidth=1.0, linestyle="--")
+    ax.text(80, len(d) - 0.42, "병합 기준 80%", fontsize=8.5, color=F.INK2,
+            ha="center", va="bottom")
+    ax.set_xlim(0, 100)
+    ax.set_xlabel("두 척도의 값이 1 log 이내로 일치한 비율 (%)")
+    ax.set_title("Ki와 IC50은 합치고 Kd는 뺀다")
+    for b, r in zip(bars, d.itertuples()):
+        inside = r.within_1_log_pct > 70
+        ax.text(r.within_1_log_pct + (-1.5 if inside else 1.5),
+                b.get_y() + b.get_height() / 2, f"{r.within_1_log_pct:.0f}%",
+                va="center", ha="right" if inside else "left", fontsize=9.5,
+                color="#ffffff" if inside else F.INK)
+    F.tidy(ax, grid_axis="x")
+    F.save(fig, "fig02_scale_agreement.png")
+    record("fig02_scale_agreement.png",
+           "Ki·IC50·Kd 사이의 일치도. Kd는 합치지 않기로 한 근거",
+           ["experiment/activity_scale_agreement.csv"])
+
+
+# --- 그림 3. 활성 예측 모델 성능 ---------------------------------------------
+def fig_activity_model():
+    print("그림 3 · 활성 예측 모델")
+    p = need("model_lgbm_test_pred.csv", "model_lgbm_metrics.csv")
+    if not p:
+        return
+    pred = pd.read_csv(p[0])
+    met = pd.read_csv(p[1])
+    t = met[met.split == "test"].iloc[0]
+    base = met[met.split.str.contains("기준선")].iloc[0]
+
+    fig, axes = plt.subplots(1, 2, figsize=(9.4, 3.9),
+                             gridspec_kw={"width_ratios": [1.05, 1]})
+    ax = axes[0]
+    ax.scatter(pred.pchembl, pred.pred_pchembl, s=9, alpha=0.35,
+               color=F.SERIES[0], linewidths=0)
+    lo = float(min(pred.pchembl.min(), pred.pred_pchembl.min())) - 0.3
+    hi = float(max(pred.pchembl.max(), pred.pred_pchembl.max())) + 0.3
+    ax.plot([lo, hi], [lo, hi], color=F.INK2, linewidth=1.2, linestyle="--")
+    ax.set_xlim(lo, hi)
+    ax.set_ylim(lo, hi)
+    ax.set_xlabel("실측 pChEMBL")
+    ax.set_ylabel("예측 pChEMBL")
+    ax.set_title(f"처음 보는 골격에서의 예측 (n={int(t.n):,})")
+    ax.text(0.03, 0.97, f"MAE {t.MAE}\nR² {t.R2}\nSpearman {t.Spearman}",
+            transform=ax.transAxes, va="top", fontsize=9.5, color=F.INK)
+    F.tidy(ax, grid_axis="both")
+    ax.grid(True, color=F.GRID, linewidth=0.8)
+
+    ax = axes[1]
+    # 맨 오른쪽은 모델이 아니라 자료 자체의 한계다. 같은 분자를 되풀이 측정했을
+    # 때의 흩어짐으로, 어떤 모델도 이보다 잘 맞출 수는 없다.
+    names = ["평균값으로만\n예측", "LightGBM\n(이 연구)", "같은 분자\n반복 측정"]
+    vals = [float(base.MAE), float(t.MAE), 0.096]
+    colors = [F.SERIES[2], F.SERIES[0], "#c2c2c2"]
+    bars = ax.bar(names, vals, color=colors, width=0.5)
+    for b, v in zip(bars, vals):
+        ax.text(b.get_x() + b.get_width() / 2, v + 0.025, f"{v:.3f}",
+                ha="center", fontsize=10, color=F.INK)
+    ax.set_ylabel("평균 절대오차 (log 단위, 작을수록 좋음)")
+    ax.set_ylim(0, max(vals) * 1.22)
+    ax.set_title("기준선, 그리고 자료 자체의 한계")
+    F.tidy(ax)
+    F.save(fig, "fig03_activity_model.png")
+    record("fig03_activity_model.png",
+           "활성 예측 모델의 골격 분할 성능과 기준선 비교",
+           ["experiment/model_lgbm_test_pred.csv", "experiment/model_lgbm_metrics.csv"])
+
+
+# --- 그림 4. 용해도 모델 비교 -------------------------------------------------
+def fig_solubility():
+    print("그림 4 · 용해도 모델 비교")
+    p = need("model_solubility_metrics.csv", "model_solubility_test_pred.csv")
+    if not p:
+        return
+    met = pd.read_csv(p[0])
+    te = met[met.split == "test"]
+    fig, ax = plt.subplots(figsize=(6.2, 3.3))
+    names = [m.replace(" 수업 재현", "\n(수업 실습 재현)") for m in te.model]
+    colors = [F.SERIES[0], F.SERIES[1], F.SERIES[2]][:len(te)]
+    bars = ax.bar(names, te.MAE, color=colors, width=0.48)
+    for b, v in zip(bars, te.MAE):
+        ax.text(b.get_x() + b.get_width() / 2, v + 0.03, f"{v:.3f}",
+                ha="center", fontsize=10, color=F.INK)
+    ax.set_ylabel("평균 절대오차 (log 단위)")
+    ax.set_ylim(0, float(te.MAE.max()) * 1.25)
+    ax.set_title("용해도 모델: 더 복잡한 모델이 더 낫지는 않았다")
+    F.tidy(ax)
+    F.save(fig, "fig04_solubility_model.png")
+    record("fig04_solubility_model.png",
+           "ESOL 자료 골격 분할에서 MLP와 LightGBM 비교",
+           ["experiment/model_solubility_metrics.csv"])
+
+
+# --- 그림 5. ADMET 기준 보정 --------------------------------------------------
+def fig_admet_calibration():
+    print("그림 5 · ADMET 기준 보정")
+    p = need("admet_threshold_calibration.csv")
+    if not p:
+        return
+    d = pd.read_csv(p[0])
+    naive = d[d["raw_fail_at_0.5"].notna() & (d["raw_fail_at_0.5"] != "")]
+    naive = naive[naive.endpoint.isin(["hERG", "AMES", "DILI",
+                                       "Carcinogens_Lagunin", "ClinTox"])]
+    n_drugs = d.drug.nunique()
+    fail_naive = naive[naive["raw_fail_at_0.5"].astype(float) == 1].drug.nunique()
+    hard = d[(d.rule_role == "탈락") & (d.verdict_under_rule != "")]
+    fail_adopt = hard[hard.verdict_under_rule == "탈락"].drug.nunique()
+
+    fig, ax = plt.subplots(figsize=(7.0, 2.5))
+    labels = ["확률 0.5 기준\n(흔히 쓰는 기본값)", "승인약 대비 백분위 ≤ 90\n(채택)"]
+    vals = [fail_naive, fail_adopt]
+    colors = [F.STATUS["critical"], F.STATUS["good"]]
+    bars = ax.barh(labels, vals, color=colors, height=0.34)
+    ax.set_xlim(0, n_drugs * 1.3)
+    ax.set_xticks(range(0, n_drugs + 1))
+    ax.set_xlabel(f"승인된 녹내장·CA2 약물 {n_drugs}종 중 탈락한 수")
+    ax.set_title("판정 기준을 승인약으로 보정했다")
+    for b, v in zip(bars, vals):
+        y = b.get_y() + b.get_height() / 2
+        if v == 0:
+            ax.plot([0], [y], marker="|", color=F.STATUS["good"],
+                    markersize=12, markeredgewidth=2.5)
+        ax.text(v + 0.18, y, f"{v}종" + ("  (모두 통과)" if v == 0 else ""),
+                va="center", fontsize=10, color=F.INK)
+    F.tidy(ax, grid_axis="x")
+    F.save(fig, "fig05_admet_calibration.png")
+    record("fig05_admet_calibration.png",
+           "ADMET 판정 기준 보정. 확률 0.5를 쓰면 승인약 대부분이 탈락한다",
+           ["experiment/admet_threshold_calibration.csv"])
+
+
+# --- 그림 6. 전체 분자의 활성 점수 분포 --------------------------------------
+def fig_score_distribution():
+    print("그림 6 · 활성 점수 분포")
+    p = need("stage2_score_histogram.csv", "counts_stage2.csv")
+    if not p:
+        return
+    h = pd.read_csv(p[0])
+    c = pd.read_csv(p[1])
+    cut_row = c[c.stage.str.contains("상위 선택")]
+    cut = None
+    if len(cut_row):
+        import re
+        m = re.search(r"([\d.]+)", str(cut_row.note.iloc[0]))
+        cut = float(m.group(1)) if m else None
+
+    fig, ax = plt.subplots(figsize=(7.6, 3.6))
+    mid = (h.bin_low + h.bin_high) / 2
+    colors = [F.SEQ[2] if (cut is None or m < cut) else F.SERIES[0] for m in mid]
+    ax.bar(mid, h.n, width=0.095, color=colors, linewidth=0)
+    if cut is not None:
+        ax.axvline(cut, color=F.INK, linewidth=1.2)
+        ax.text(cut + 0.08, h.n.max() * 0.92, f"상위 선택 기준 {cut:.2f}",
+                fontsize=9, color=F.INK)
+    nz = h[h.n > 0]
+    ax.set_xlim(float(nz.bin_low.min()) - 0.2, float(nz.bin_high.max()) + 0.2)
+    ax.set_xlabel("예측 pChEMBL (오른쪽일수록 강한 결합 예측)")
+    ax.set_ylabel("분자 수")
+    ax.set_title(f"1단계 통과 {int(h.n.sum()):,}개의 활성 예측 점수 분포")
+    F.tidy(ax)
+    F.save(fig, "fig06_score_distribution.png")
+    record("fig06_score_distribution.png",
+           "1단계 통과 분자 전체의 활성 예측 점수 분포와 상위 선택 기준",
+           ["experiment/stage2_score_histogram.csv", "experiment/counts_stage2.csv"])
+
+
+# --- 그림 7. 단계별 후보 수(깔때기) -------------------------------------------
+def fig_funnel():
+    print("그림 7 · 단계별 후보 수")
+    p = need("counts_funnel.csv")
+    if not p:
+        return
+    d = pd.read_csv(p[0])
+    d = d[d["남은 수"].notna() & (d["남은 수"].astype(str) != "")]
+    if d.empty:
+        print("  건너뜀 (아직 채워진 단계가 없음)")
+        return
+    d = d.copy()
+    d["n"] = d["남은 수"].astype(int)
+
+    fig, ax = plt.subplots(figsize=(7.6, 0.44 * len(d) + 1.3))
+    y = range(len(d))[::-1]
+    ax.barh(list(y), d.n, color=F.SEQ[3], height=0.42)
+    ax.set_yticks(list(y))
+    ax.set_yticklabels(d["단계"])
+    ax.set_xscale("log")
+    ax.set_xlabel("남은 분자 수 (로그 눈금)")
+    ax.set_title("단계별로 남은 후보 수")
+    for yy, (n, why) in zip(y, zip(d.n, d["무엇을 걸렀는지"])):
+        ax.text(n * 1.25, yy, f"{n:,}", va="center", fontsize=9.5, color=F.INK)
+    ax.set_xlim(float(d.n.min()) / 4, float(d.n.max()) * 12)
+    F.tidy(ax, grid_axis="x")
+    F.save(fig, "fig07_funnel.png")
+    record("fig07_funnel.png", "단계별로 남은 후보 수",
+           ["experiment/counts_funnel.csv"])
+
+
+# --- 그림 8. 농축 검증 -------------------------------------------------------
+def fig_enrichment():
+    print("그림 8 · 농축 검증")
+    p = need("enrichment_validation.csv")
+    if not p:
+        return
+    d = pd.read_csv(p[0])
+    d = d[d["농축 배수"].astype(str) != ""]
+    fig, ax = plt.subplots(figsize=(7.4, 3.5))
+    x = range(len(d))
+    vals = d["농축 배수"].astype(float)
+    # 물리화학 필터는 농축을 만들지 않는다. 모델 단계와 구분해서 칠한다.
+    colors = [F.SEQ[1] if v < 2 else F.SERIES[0] for v in vals]
+    bars = ax.bar(list(x), vals, color=colors, width=0.55)
+    ax.set_yscale("log")
+    ax.set_xticks(list(x))
+    ax.set_xticklabels([s.replace(" ", "\n", 1) for s in d["집합"]], fontsize=8.8)
+    ax.set_ylabel("농축 배수 (로그 눈금)")
+    ax.set_title("학습에 쓰지 않은 활성 분자가 얼마나 위로 올라왔는가")
+    for b, v, n in zip(bars, vals, d["그중 학습에 안 쓴 것"]):
+        ax.text(b.get_x() + b.get_width() / 2, v * 1.15,
+                f"{v:.0f}배" if v >= 2 else f"{v:.2f}배",
+                ha="center", fontsize=9.5, color=F.INK)
+    ax.set_ylim(0.5, float(vals.max()) * 3.5)
+    ax.annotate("물리화학 필터만으로는 농축이 생기지 않는다. "
+                "농축은 모델 단계에서 만들어진다.",
+                xy=(0, -0.30), xycoords="axes fraction", fontsize=8.5,
+                color=F.INK2)
+    F.tidy(ax)
+    F.save(fig, "fig08_enrichment.png")
+    record("fig08_enrichment.png",
+           "단계별 농축 배수. 학습에 쓰지 않은 활성 분자만으로 계산",
+           ["experiment/enrichment_validation.csv"])
+
+
+# --- 그림 9. 두 활성 모델 비교 ------------------------------------------------
+def fig_model_comparison():
+    print("그림 9 · 두 활성 모델 비교")
+    p = need("model_lgbm_metrics.csv", "model_chemprop_metrics.csv",
+             "model_lgbm_test_pred.csv", "model_chemprop_test_pred.csv")
+    if not p:
+        return
+    ml = pd.read_csv(p[0])
+    mc = pd.read_csv(p[1])
+    tl = ml[ml.split == "test"].iloc[0]
+    tc = mc[mc.split == "test"].iloc[0]
+
+    fig, axes = plt.subplots(1, 2, figsize=(9.4, 3.8),
+                             gridspec_kw={"width_ratios": [1, 1.05]})
+    ax = axes[0]
+    labels = ["MAE\n(작을수록 좋음)", "RMSE\n(작을수록 좋음)", "R²\n(클수록 좋음)"]
+    lg = [float(tl.MAE), float(tl.RMSE), float(tl.R2)]
+    cp = [float(tc.MAE), float(tc.RMSE), float(tc.R2)]
+    xx = np.arange(len(labels))
+    w = 0.33
+    ax.bar(xx - w / 2 - 0.01, lg, width=w, color=F.SERIES[0], label="LightGBM (지문)")
+    ax.bar(xx + w / 2 + 0.01, cp, width=w, color=F.SERIES[1],
+           label="Chemprop (그래프 신경망)")
+    for i, (a_, b_) in enumerate(zip(lg, cp)):
+        ax.text(i - w / 2 - 0.01, a_ + 0.015, f"{a_:.3f}", ha="center",
+                fontsize=8.8, color=F.INK)
+        ax.text(i + w / 2 + 0.01, b_ + 0.015, f"{b_:.3f}", ha="center",
+                fontsize=8.8, color=F.INK)
+    ax.set_xticks(xx)
+    ax.set_xticklabels(labels, fontsize=9)
+    ax.set_ylim(0, max(lg + cp) * 1.38)
+    ax.set_title("성능은 사실상 같다")
+    ax.legend(loc="upper right", ncol=1, fontsize=8.5)
+    F.tidy(ax)
+
+    ax = axes[1]
+    da = pd.read_csv(p[2])[["smiles", "pred_pchembl"]].rename(
+        columns={"pred_pchembl": "lgbm"})
+    db = pd.read_csv(p[3])[["smiles", "pred_pchembl"]].rename(
+        columns={"pred_pchembl": "chemprop"})
+    m = da.merge(db, on="smiles").drop_duplicates("smiles")
+    ax.scatter(m.lgbm, m.chemprop, s=9, alpha=0.35, color=F.SERIES[0],
+               linewidths=0)
+    lo = float(min(m.lgbm.min(), m.chemprop.min())) - 0.2
+    hi = float(max(m.lgbm.max(), m.chemprop.max())) + 0.2
+    ax.plot([lo, hi], [lo, hi], color=F.INK2, linewidth=1.2, linestyle="--")
+    ax.set_xlim(lo, hi)
+    ax.set_ylim(lo, hi)
+    ax.set_xlabel("LightGBM 예측")
+    ax.set_ylabel("Chemprop 예측")
+    rho = spearmanr(m.lgbm, m.chemprop).statistic
+    ax.set_title("예측은 대체로 같은 방향이다")
+    note = f"Spearman {rho:.3f}\n(시험 집합 n={len(m):,})"
+    s4 = os.path.join(EXP, "stage4_all_rescored.csv")
+    if os.path.exists(s4):
+        d4 = pd.read_csv(s4, usecols=["pred_pchembl", "pred_chemprop"])
+        r4 = spearmanr(d4.pred_pchembl, d4.pred_chemprop).statistic
+        note += (f"\n\n상위 후보 {len(d4):,}개에서는 {r4:.3f}.\n"
+                 f"점수 폭이 좁아 순위가 쉽게 뒤집힌다.")
+    ax.text(0.03, 0.97, note, transform=ax.transAxes, va="top", fontsize=9,
+            color=F.INK)
+    F.tidy(ax, grid_axis="both")
+    ax.grid(True, color=F.GRID, linewidth=0.8)
+    F.save(fig, "fig09_model_comparison.png")
+    record("fig09_model_comparison.png",
+           "지문 기반 모델과 그래프 신경망의 성능·예측 비교",
+           ["experiment/model_lgbm_metrics.csv",
+            "experiment/model_chemprop_metrics.csv"])
+
+
+# --- 그림 10. 계산 비용과 단계 순서 -------------------------------------------
+def fig_compute_budget():
+    print("그림 10 · 계산 비용")
+    p = need("compute_budget.csv", "compute_counterfactual.csv")
+    if not p:
+        return
+    b = pd.read_csv(p[0])
+    b = b[b["구분"] == "선별"].copy()
+    b["per"] = b["분자 하나당 코어·초"].astype(float)
+    cf = pd.read_csv(p[1])
+
+    from matplotlib.ticker import FuncFormatter
+
+    def plain(v, _=None):
+        """로그 축 지수의 마이너스 기호가 한글 글꼴에 없어 깨진다. 숫자로 쓴다."""
+        if v >= 1:
+            return f"{v:,.0f}"
+        return f"{v:g}"
+
+    fig, axes = plt.subplots(1, 2, figsize=(10.0, 3.6),
+                             gridspec_kw={"width_ratios": [1.5, 1]})
+    ax = axes[0]
+    lab = [s.replace("단계 ", "단계\n") for s in b["단계"]]
+    x = list(range(len(b)))
+    ax.bar(x, b.per, color=F.SEQ[4], width=0.5)
+    ax.set_yscale("log")
+    ax.set_xticks(x)
+    ax.set_xticklabels(lab, fontsize=8.5)
+    ax.yaxis.set_major_formatter(FuncFormatter(plain))
+    ax.set_ylabel("분자 하나당 코어·초 (로그 눈금)")
+    ax.set_title("뒤 단계로 갈수록 분자 하나가 비싸진다")
+    for xx, v in zip(x, b.per):
+        ax.text(xx, v * 1.7, f"{v:,.3g}", ha="center", fontsize=8.8, color=F.INK)
+    ax.set_ylim(b.per.min() / 5, b.per.max() * 60)
+    F.tidy(ax)
+
+    # 오른쪽은 그림이 아니라 숫자 하나다. 막대 6개 중 5개가 눈에 보이지도 않는
+    # 값이라 막대그래프로 그리면 오히려 읽기 어렵다.
+    ax = axes[1]
+    ax.axis("off")
+    col = [c for c in cf.columns if "며칠" in c][0]
+    dock = cf[cf["단계"].str.contains("도킹")].iloc[0]
+    days = float(dock[col])
+    ax.text(0.5, 0.80, "도킹을 227만 개 전부에 돌렸다면", ha="center",
+            fontsize=10.5, color=F.INK2, transform=ax.transAxes)
+    ax.text(0.5, 0.44, f"{days:,.0f}일", ha="center", fontsize=52,
+            color=F.STATUS["critical"], transform=ax.transAxes, fontweight="bold")
+    ax.text(0.5, 0.26, f"14코어 기준 · {float(dock['전수로 돌렸다면 코어·시간']):,.0f} 코어·시간",
+            ha="center", fontsize=9.5, color=F.INK2, transform=ax.transAxes)
+    ax.text(0.5, 0.08, f"실제로는 300개만 돌려 {float(dock['실제 코어·시간']):.1f} 코어·시간을 썼다",
+            ha="center", fontsize=9.5, color=F.INK, transform=ax.transAxes)
+    F.save(fig, "fig10_compute_budget.png")
+    record("fig10_compute_budget.png",
+           "단계별 계산 비용과, 깔때기를 쓰지 않았을 때의 소요 시간",
+           ["experiment/compute_budget.csv",
+            "experiment/compute_counterfactual.csv"])
+
+
+# --- 그림 11. 재도킹 검증 실패 ------------------------------------------------
+def fig_redocking():
+    print("그림 11 · 재도킹 검증")
+    p = need("redocking_sweep.csv")
+    if not p:
+        return
+    d = pd.read_csv(p[0])
+    d = d[d["RMSD(A)"].notna()].copy()
+    if d.empty:
+        print("  건너뜀 (RMSD 값이 없음)")
+        return
+    d["rmsd"] = d["RMSD(A)"].astype(float)
+    fig, ax = plt.subplots(figsize=(7.4, 3.3))
+    y = list(range(len(d)))[::-1]
+    colors = [F.STATUS["good"] if v <= 2.0 else F.STATUS["critical"]
+              for v in d.rmsd]
+    ax.barh(y, d.rmsd, color=colors, height=0.42)
+    ax.axvline(2.0, color=F.INK, linewidth=1.2, linestyle="--")
+    ax.text(2.06, len(d) - 0.5, "성공 기준 2.0 Å", fontsize=9, color=F.INK,
+            va="top")
+    ax.set_yticks(y)
+    ax.set_yticklabels(d["설정"], fontsize=9)
+    ax.set_xlabel("원래 결정 구조 자세와의 차이 RMSD (Å, 작을수록 좋음)")
+    ax.set_title("브린졸아미드를 제자리에 다시 넣지 못했다")
+    ax.set_xlim(0, float(d.rmsd.max()) * 1.35)
+    for yy, v in zip(y, d.rmsd):
+        ax.text(v + 0.06, yy, f"{v:.2f}", va="center", fontsize=9, color=F.INK)
+    ax.annotate("설정을 7가지로 바꿔도 모두 실패했다. "
+                "따라서 도킹 점수로 후보를 거르지 않고 기록만 한다.",
+                xy=(0, -0.32), xycoords="axes fraction", fontsize=8.5,
+                color=F.INK2)
+    F.tidy(ax, grid_axis="x")
+    F.save(fig, "fig11_redocking.png")
+    record("fig11_redocking.png",
+           "재도킹 검증. 7가지 설정 모두 2.0 Å 기준을 넘지 못했다",
+           ["experiment/redocking_sweep.csv"])
+
+
+# --- 그림 12. 최종 후보 구조 --------------------------------------------------
+def fig_final_structures():
+    print("그림 12 · 최종 후보 구조")
+    p = need("final_candidates.csv")
+    if not p:
+        return
+    from rdkit import Chem, RDLogger
+    from rdkit.Chem import Draw
+    from rdkit.Chem.Draw import rdMolDraw2D
+    RDLogger.DisableLog("rdApp.*")
+
+    d = pd.read_csv(p[0]).head(8)
+    mols, legends = [], []
+    zn = Chem.MolFromSmarts("[SX4](=O)(=O)[NX3;H2,H1]")
+    highlights = []
+    for r in d.itertuples():
+        m = Chem.MolFromSmiles(r.smiles)
+        if m is None:
+            continue
+        mols.append(m)
+        # 아연에 붙는 작용기를 눈에 띄게 칠한다
+        match = m.GetSubstructMatch(zn)
+        highlights.append(list(match) if match else [])
+        legends.append(f"{r.순위}. {r.id}\n"
+                       f"예측 pChEMBL {r.pred_pchembl:.1f} / "
+                       f"{r.pred_chemprop:.1f}\n"
+                       f"MW {r.MW:.0f} · cLogP {r.cLogP:.1f}")
+    if not mols:
+        print("  건너뜀 (구조를 읽지 못함)")
+        return
+    img = Draw.MolsToGridImage(
+        mols, molsPerRow=4, subImgSize=(300, 260), legends=legends,
+        highlightAtomLists=highlights, useSVG=False,
+        drawOptions=rdMolDraw2D.MolDrawOptions())
+    path = os.path.join(F.FIGDIR, "fig12_final_structures.png")
+    data = img.data if hasattr(img, "data") else img
+    if isinstance(data, bytes):
+        with open(path, "wb") as f:
+            f.write(data)
+    else:
+        img.save(path)
+    print("  저장 fig12_final_structures.png")
+    record("fig12_final_structures.png",
+           "최종 후보 상위 8개의 구조. 색칠한 부분은 아연에 붙는 1차 설폰아미드",
+           ["experiment/final_candidates.csv"])
+
+
+# --- 그림 13. 화학 공간 확장 --------------------------------------------------
+def fig_chemical_space():
+    print("그림 13 · 화학 공간 확장")
+    p = need("generated_molecules.csv", "stage4_rescored.csv",
+             "counts_generated.csv")
+    if not p:
+        return
+    gen = pd.read_csv(p[0])
+    s4 = pd.read_csv(p[1])
+    cnt = pd.read_csv(p[2])
+
+    fig, axes = plt.subplots(1, 2, figsize=(9.6, 3.5))
+    ax = axes[0]
+    bins = np.linspace(min(gen.pred_pchembl.min(), s4.pred_pchembl.min()),
+                       max(gen.pred_pchembl.max(), s4.pred_pchembl.max()), 36)
+    ax.hist(s4.pred_pchembl, bins=bins, color=F.SERIES[0], alpha=0.75,
+            label=f"ChEMBL 상위 후보 (n={len(s4):,})", linewidth=0)
+    ax.hist(gen.pred_pchembl, bins=bins, color=F.SERIES[1], alpha=0.75,
+            label=f"새로 만든 분자 (n={len(gen):,})", linewidth=0)
+    ax.set_xlabel("예측 pChEMBL")
+    ax.set_ylabel("분자 수")
+    ax.set_title("새로 만든 분자의 점수 분포")
+    ax.legend(loc="upper left", fontsize=8.5)
+    F.tidy(ax)
+
+    ax = axes[1]
+    new_scaf = len(set(gen.scaffold) - set(s4.scaffold))
+    vals = [s4.scaffold.nunique(), gen.scaffold.nunique(), new_scaf]
+    names = ["ChEMBL 상위 후보", "새로 만든 분자", "그중 ChEMBL 후보에\n없던 새 골격"]
+    colors = [F.SERIES[0], F.SERIES[1], F.SERIES[2]]
+    bars = ax.bar(names, vals, color=colors, width=0.5)
+    for b, v in zip(bars, vals):
+        ax.text(b.get_x() + b.get_width() / 2, v + max(vals) * 0.02, f"{v:,}",
+                ha="center", fontsize=10, color=F.INK)
+    ax.set_ylabel("서로 다른 골격 수")
+    ax.set_ylim(0, max(vals) * 1.2)
+    ax.set_xticklabels(names, fontsize=8.5)
+    ax.set_title("구조의 다양성")
+    F.tidy(ax)
+    F.save(fig, "fig13_chemical_space.png")
+    record("fig13_chemical_space.png",
+           "ChEMBL 후보와 새로 만든 분자의 점수 분포 및 골격 다양성 비교",
+           ["experiment/generated_molecules.csv",
+            "experiment/chemical_space_comparison.csv"])
+
+
+def main():
+    print("=== 그림 생성 ===")
+    for fn in (fig_filter_calibration, fig_scale_agreement, fig_activity_model,
+               fig_solubility, fig_admet_calibration, fig_score_distribution,
+               fig_funnel, fig_enrichment, fig_model_comparison,
+               fig_compute_budget, fig_redocking, fig_final_structures,
+               fig_chemical_space):
+        try:
+            fn()
+        except Exception as e:
+            print(f"  !! {fn.__name__} 실패: {type(e).__name__}: {e}")
+    if INDEX:
+        with open(os.path.join(F.FIGDIR, "figure_index.csv"), "w", newline="",
+                  encoding="utf-8-sig") as f:
+            w = csv.DictWriter(f, fieldnames=["file", "title", "sources"])
+            w.writeheader()
+            w.writerows(INDEX)
+        print(f"\n그림 {len(INDEX)}장 · 목록 figures/figure_index.csv")
+
+
+if __name__ == "__main__":
+    main()

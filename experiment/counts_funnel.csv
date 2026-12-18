@@ -1,0 +1,11 @@
+﻿단계,남은 수,무엇을 걸렀는지,출처,비고
+ChEMBL 전체,2897819,출발점. chembl_37_chemreps.txt.gz 배포본,experiment/counts_stage1.csv,chembl_37_chemreps.txt.gz 유래
+구조 해석·단일 분자,2776474,해석 실패·염/혼합물·허용 원소 밖·중복 제거,experiment/counts_stage1.csv,표준 SMILES 중복 119개 제외
+Ro5 위반 1개 이하,2404017,분자량·cLogP·수소 주개/받개 기준,experiment/counts_stage1.csv,"Ro5 위반 2개 이상 372,457개 제외"
+PAINS 경보 없음,2274525,간섭 가능 구조 제거. Brenk는 승인약을 떨어뜨려 쓰지 않음,experiment/counts_stage1.csv,"PAINS 경보 129,492개 제외"
+활성 예측 상위,50000,LightGBM 활성 예측 점수 상위,experiment/counts_stage2.csv,예측 pChEMBL >= 7.276
+골격 다양화,20000,같은 Bemis-Murcko 골격당 최대 3개,experiment/counts_stage3.csv,"골격당 최대 3개, 초과 6,425개 제외"
+그래프 신경망 재순위 상위,2000,Chemprop D-MPNN으로 다시 매긴 순위의 상위,experiment/counts_stage4.csv,두 모델 평균 순위 상위 2000개
+ADMET 통과,,승인약으로 보정한 백분위 기준,experiment/counts_stage5.csv,아직 실행하지 않음 (counts_stage5.csv 없음)
+도킹 통과,,재도킹 검증을 통과한 경우에만 적용,experiment/counts_stage6.csv,아직 실행하지 않음 (counts_stage6.csv 없음)
+최종 후보,,모든 단계를 통과하고 이미 알려진 활성 분자를 뺀 수,experiment/counts_final.csv,아직 실행하지 않음 (counts_final.csv 없음)

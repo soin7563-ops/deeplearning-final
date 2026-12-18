@@ -1,0 +1,4 @@
+﻿pair,n,mean_diff,median_abs_diff,mae,pearson_r,within_1_log_pct,note
+Ki vs IC50,249,0.163,0.265,0.436,0.847,90.0,
+Ki vs Kd,43,0.425,0.92,1.035,0.522,55.8,
+IC50 vs Kd,25,-0.991,0.99,1.306,0.65,52.0,

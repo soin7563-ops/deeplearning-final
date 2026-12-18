@@ -1,0 +1,22 @@
+{
+  "pdb_id": "3HS4",
+  "ligand_code": "AZM",
+  "ligand_atoms": 39,
+  "receptor_atoms": 2050,
+  "centre": [
+    -4.221,
+    -4.077,
+    17.036
+  ],
+  "size": [
+    47.4,
+    30.3,
+    26.4
+  ],
+  "het_counts": {
+    "ZN": 1,
+    "GOL": 6,
+    "AZM": 39,
+    "HOH": 404
+  }
+}

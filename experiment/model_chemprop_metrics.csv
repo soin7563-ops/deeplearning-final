@@ -1,0 +1,2 @@
+﻿model,split,n,MAE,RMSE,R2,Spearman
+Chemprop D-MPNN,test,1255,0.7252,0.9501,0.4432,0.5711

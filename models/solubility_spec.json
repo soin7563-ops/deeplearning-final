@@ -1,0 +1,16 @@
+{
+  "features": [
+    "MW",
+    "cLogP",
+    "HBD",
+    "HBA",
+    "TPSA",
+    "RotB"
+  ],
+  "seed": 13,
+  "chosen": "MLP",
+  "train_n": 1025,
+  "test_n": 103,
+  "test_mae_mlp": 0.7,
+  "test_mae_lgbm": 0.722
+}

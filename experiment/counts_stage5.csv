@@ -1,0 +1,5 @@
+﻿stage,n,note
+ADMET 입력,2000,stage4_rescored.csv
+ADMET 통과,1830,"탈락 기준: hERG 백분위<=90, ClinTox 백분위<=90"
+  hERG 백분위 초과,88,중복 집계
+  ClinTox 백분위 초과,143,중복 집계

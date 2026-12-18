@@ -1,0 +1,105 @@
+﻿drug,chembl_id,drug_role,endpoint,raw_value,approved_percentile,rule_role,percentile_max,verdict_under_rule,raw_fail_at_0.5
+BRINZOLAMIDE,CHEMBL220491,CA2 억제제 · 녹내장 점안,hERG,0.2031,42.6,탈락,90,통과,0
+BRINZOLAMIDE,CHEMBL220491,CA2 억제제 · 녹내장 점안,ClinTox,0.1205,55.8,탈락,90,통과,0
+BRINZOLAMIDE,CHEMBL220491,CA2 억제제 · 녹내장 점안,AMES,0.6631,89.7,기록,,,1
+BRINZOLAMIDE,CHEMBL220491,CA2 억제제 · 녹내장 점안,DILI,0.5877,59.9,기록,,,1
+BRINZOLAMIDE,CHEMBL220491,CA2 억제제 · 녹내장 점안,Carcinogens_Lagunin,0.4174,88.8,기록,,,0
+BRINZOLAMIDE,CHEMBL220491,CA2 억제제 · 녹내장 점안,LD50_Zhu,2.1775,33.2,기록,,,
+BRINZOLAMIDE,CHEMBL220491,CA2 억제제 · 녹내장 점안,CYP3A4_Veith,0.0623,52.2,기록,,,0
+BRINZOLAMIDE,CHEMBL220491,CA2 억제제 · 녹내장 점안,CYP2D6_Veith,0.0496,48.9,기록,,,0
+BRINZOLAMIDE,CHEMBL220491,CA2 억제제 · 녹내장 점안,HIA_Hou,0.9873,38.3,기록,,,1
+BRINZOLAMIDE,CHEMBL220491,CA2 억제제 · 녹내장 점안,Caco2_Wang,-5.2637,32.6,기록,,,
+BRINZOLAMIDE,CHEMBL220491,CA2 억제제 · 녹내장 점안,Solubility_AqSolDB,-2.6699,58.2,기록,,,
+BRINZOLAMIDE,CHEMBL220491,CA2 억제제 · 녹내장 점안,Lipophilicity_AstraZeneca,0.3745,36.1,기록,,,
+BRINZOLAMIDE,CHEMBL220491,CA2 억제제 · 녹내장 점안,BBB_Martins,0.627,42.4,기록,,,1
+DORZOLAMIDE,CHEMBL1201162,CA2 억제제 · 녹내장 점안,hERG,0.1229,33.8,탈락,90,통과,0
+DORZOLAMIDE,CHEMBL1201162,CA2 억제제 · 녹내장 점안,ClinTox,0.1154,54.6,탈락,90,통과,0
+DORZOLAMIDE,CHEMBL1201162,CA2 억제제 · 녹내장 점안,AMES,0.6046,86.2,기록,,,1
+DORZOLAMIDE,CHEMBL1201162,CA2 억제제 · 녹내장 점안,DILI,0.6196,61.4,기록,,,1
+DORZOLAMIDE,CHEMBL1201162,CA2 억제제 · 녹내장 점안,Carcinogens_Lagunin,0.3914,87.0,기록,,,0
+DORZOLAMIDE,CHEMBL1201162,CA2 억제제 · 녹내장 점안,LD50_Zhu,2.3426,43.4,기록,,,
+DORZOLAMIDE,CHEMBL1201162,CA2 억제제 · 녹내장 점안,CYP3A4_Veith,0.0236,41.8,기록,,,0
+DORZOLAMIDE,CHEMBL1201162,CA2 억제제 · 녹내장 점안,CYP2D6_Veith,0.0315,41.8,기록,,,0
+DORZOLAMIDE,CHEMBL1201162,CA2 억제제 · 녹내장 점안,HIA_Hou,0.9901,39.8,기록,,,1
+DORZOLAMIDE,CHEMBL1201162,CA2 억제제 · 녹내장 점안,Caco2_Wang,-5.3614,28.0,기록,,,
+DORZOLAMIDE,CHEMBL1201162,CA2 억제제 · 녹내장 점안,Solubility_AqSolDB,-2.397,63.8,기록,,,
+DORZOLAMIDE,CHEMBL1201162,CA2 억제제 · 녹내장 점안,Lipophilicity_AstraZeneca,-0.0295,30.1,기록,,,
+DORZOLAMIDE,CHEMBL1201162,CA2 억제제 · 녹내장 점안,BBB_Martins,0.66,45.0,기록,,,1
+ACETAZOLAMIDE,CHEMBL20,CA2 억제제 · 경구,hERG,0.0066,3.8,탈락,90,통과,0
+ACETAZOLAMIDE,CHEMBL20,CA2 억제제 · 경구,ClinTox,0.0143,9.7,탈락,90,통과,0
+ACETAZOLAMIDE,CHEMBL20,CA2 억제제 · 경구,AMES,0.5572,83.5,기록,,,1
+ACETAZOLAMIDE,CHEMBL20,CA2 억제제 · 경구,DILI,0.92,85.7,기록,,,1
+ACETAZOLAMIDE,CHEMBL20,CA2 억제제 · 경구,Carcinogens_Lagunin,0.6351,97.7,기록,,,1
+ACETAZOLAMIDE,CHEMBL20,CA2 억제제 · 경구,LD50_Zhu,1.6761,9.6,기록,,,
+ACETAZOLAMIDE,CHEMBL20,CA2 억제제 · 경구,CYP3A4_Veith,0.0002,7.3,기록,,,0
+ACETAZOLAMIDE,CHEMBL20,CA2 억제제 · 경구,CYP2D6_Veith,0.0009,2.5,기록,,,0
+ACETAZOLAMIDE,CHEMBL20,CA2 억제제 · 경구,HIA_Hou,0.994,43.2,기록,,,1
+ACETAZOLAMIDE,CHEMBL20,CA2 억제제 · 경구,Caco2_Wang,-5.3022,30.7,기록,,,
+ACETAZOLAMIDE,CHEMBL20,CA2 억제제 · 경구,Solubility_AqSolDB,-1.4419,78.1,기록,,,
+ACETAZOLAMIDE,CHEMBL20,CA2 억제제 · 경구,Lipophilicity_AstraZeneca,-0.6531,21.7,기록,,,
+ACETAZOLAMIDE,CHEMBL20,CA2 억제제 · 경구,BBB_Martins,0.9089,70.3,기록,,,1
+METHAZOLAMIDE,CHEMBL19,CA2 억제제 · 경구,hERG,0.0157,9.9,탈락,90,통과,0
+METHAZOLAMIDE,CHEMBL19,CA2 억제제 · 경구,ClinTox,0.0174,11.4,탈락,90,통과,0
+METHAZOLAMIDE,CHEMBL19,CA2 억제제 · 경구,AMES,0.7359,92.7,기록,,,1
+METHAZOLAMIDE,CHEMBL19,CA2 억제제 · 경구,DILI,0.8875,80.9,기록,,,1
+METHAZOLAMIDE,CHEMBL19,CA2 억제제 · 경구,Carcinogens_Lagunin,0.6062,97.0,기록,,,1
+METHAZOLAMIDE,CHEMBL19,CA2 억제제 · 경구,LD50_Zhu,2.1933,34.3,기록,,,
+METHAZOLAMIDE,CHEMBL19,CA2 억제제 · 경구,CYP3A4_Veith,0.001,17.8,기록,,,0
+METHAZOLAMIDE,CHEMBL19,CA2 억제제 · 경구,CYP2D6_Veith,0.0025,7.7,기록,,,0
+METHAZOLAMIDE,CHEMBL19,CA2 억제제 · 경구,HIA_Hou,0.9984,52.1,기록,,,1
+METHAZOLAMIDE,CHEMBL19,CA2 억제제 · 경구,Caco2_Wang,-5.3677,27.8,기록,,,
+METHAZOLAMIDE,CHEMBL19,CA2 억제제 · 경구,Solubility_AqSolDB,-1.4399,78.2,기록,,,
+METHAZOLAMIDE,CHEMBL19,CA2 억제제 · 경구,Lipophilicity_AstraZeneca,-0.4821,24.0,기록,,,
+METHAZOLAMIDE,CHEMBL19,CA2 억제제 · 경구,BBB_Martins,0.9299,73.8,기록,,,1
+DICHLORPHENAMIDE,CHEMBL17,CA2 억제제 · 경구,hERG,0.0099,5.8,탈락,90,통과,0
+DICHLORPHENAMIDE,CHEMBL17,CA2 억제제 · 경구,ClinTox,0.023,14.4,탈락,90,통과,0
+DICHLORPHENAMIDE,CHEMBL17,CA2 억제제 · 경구,AMES,0.0198,5.6,기록,,,0
+DICHLORPHENAMIDE,CHEMBL17,CA2 억제제 · 경구,DILI,0.8702,78.9,기록,,,1
+DICHLORPHENAMIDE,CHEMBL17,CA2 억제제 · 경구,Carcinogens_Lagunin,0.5094,94.0,기록,,,1
+DICHLORPHENAMIDE,CHEMBL17,CA2 억제제 · 경구,LD50_Zhu,1.7523,12.1,기록,,,
+DICHLORPHENAMIDE,CHEMBL17,CA2 억제제 · 경구,CYP3A4_Veith,0.0025,23.6,기록,,,0
+DICHLORPHENAMIDE,CHEMBL17,CA2 억제제 · 경구,CYP2D6_Veith,0.0027,8.7,기록,,,0
+DICHLORPHENAMIDE,CHEMBL17,CA2 억제제 · 경구,HIA_Hou,0.9866,37.9,기록,,,1
+DICHLORPHENAMIDE,CHEMBL17,CA2 억제제 · 경구,Caco2_Wang,-5.2696,32.0,기록,,,
+DICHLORPHENAMIDE,CHEMBL17,CA2 억제제 · 경구,Solubility_AqSolDB,-2.1183,69.0,기록,,,
+DICHLORPHENAMIDE,CHEMBL17,CA2 억제제 · 경구,Lipophilicity_AstraZeneca,0.6883,41.3,기록,,,
+DICHLORPHENAMIDE,CHEMBL17,CA2 억제제 · 경구,BBB_Martins,0.4779,31.2,기록,,,0
+TOPIRAMATE,CHEMBL220492,CA2 억제제 · 설파메이트,hERG,0.0261,16.1,탈락,90,통과,0
+TOPIRAMATE,CHEMBL220492,CA2 억제제 · 설파메이트,ClinTox,0.0313,20.3,탈락,90,통과,0
+TOPIRAMATE,CHEMBL220492,CA2 억제제 · 설파메이트,AMES,0.9838,99.4,기록,,,1
+TOPIRAMATE,CHEMBL220492,CA2 억제제 · 설파메이트,DILI,0.5674,58.5,기록,,,1
+TOPIRAMATE,CHEMBL220492,CA2 억제제 · 설파메이트,Carcinogens_Lagunin,0.2558,69.9,기록,,,0
+TOPIRAMATE,CHEMBL220492,CA2 억제제 · 설파메이트,LD50_Zhu,2.9051,77.9,기록,,,
+TOPIRAMATE,CHEMBL220492,CA2 억제제 · 설파메이트,CYP3A4_Veith,0.0004,12.4,기록,,,0
+TOPIRAMATE,CHEMBL220492,CA2 억제제 · 설파메이트,CYP2D6_Veith,0.0007,1.5,기록,,,0
+TOPIRAMATE,CHEMBL220492,CA2 억제제 · 설파메이트,HIA_Hou,0.999,56.3,기록,,,1
+TOPIRAMATE,CHEMBL220492,CA2 억제제 · 설파메이트,Caco2_Wang,-5.1409,38.7,기록,,,
+TOPIRAMATE,CHEMBL220492,CA2 억제제 · 설파메이트,Solubility_AqSolDB,-1.2714,80.7,기록,,,
+TOPIRAMATE,CHEMBL220492,CA2 억제제 · 설파메이트,Lipophilicity_AstraZeneca,0.8435,43.5,기록,,,
+TOPIRAMATE,CHEMBL220492,CA2 억제제 · 설파메이트,BBB_Martins,0.9664,83.9,기록,,,1
+TIMOLOL,CHEMBL499,녹내장 점안 · 베타차단제(다른 기전 대조),hERG,0.3096,51.1,탈락,90,통과,0
+TIMOLOL,CHEMBL499,녹내장 점안 · 베타차단제(다른 기전 대조),ClinTox,0.0733,41.8,탈락,90,통과,0
+TIMOLOL,CHEMBL499,녹내장 점안 · 베타차단제(다른 기전 대조),AMES,0.2198,50.0,기록,,,0
+TIMOLOL,CHEMBL499,녹내장 점안 · 베타차단제(다른 기전 대조),DILI,0.3017,43.3,기록,,,0
+TIMOLOL,CHEMBL499,녹내장 점안 · 베타차단제(다른 기전 대조),Carcinogens_Lagunin,0.1999,59.0,기록,,,0
+TIMOLOL,CHEMBL499,녹내장 점안 · 베타차단제(다른 기전 대조),LD50_Zhu,2.8977,77.5,기록,,,
+TIMOLOL,CHEMBL499,녹내장 점안 · 베타차단제(다른 기전 대조),CYP3A4_Veith,0.008,33.0,기록,,,0
+TIMOLOL,CHEMBL499,녹내장 점안 · 베타차단제(다른 기전 대조),CYP2D6_Veith,0.038,45.0,기록,,,0
+TIMOLOL,CHEMBL499,녹내장 점안 · 베타차단제(다른 기전 대조),HIA_Hou,0.9987,53.8,기록,,,1
+TIMOLOL,CHEMBL499,녹내장 점안 · 베타차단제(다른 기전 대조),Caco2_Wang,-5.0021,45.4,기록,,,
+TIMOLOL,CHEMBL499,녹내장 점안 · 베타차단제(다른 기전 대조),Solubility_AqSolDB,-1.8083,73.8,기록,,,
+TIMOLOL,CHEMBL499,녹내장 점안 · 베타차단제(다른 기전 대조),Lipophilicity_AstraZeneca,-0.3331,25.6,기록,,,
+TIMOLOL,CHEMBL499,녹내장 점안 · 베타차단제(다른 기전 대조),BBB_Martins,0.8394,61.2,기록,,,1
+LATANOPROST,CHEMBL1051,녹내장 점안 · FP 작용제(다른 기전 대조),hERG,0.8402,82.1,탈락,90,통과,1
+LATANOPROST,CHEMBL1051,녹내장 점안 · FP 작용제(다른 기전 대조),ClinTox,0.1796,66.9,탈락,90,통과,0
+LATANOPROST,CHEMBL1051,녹내장 점안 · FP 작용제(다른 기전 대조),AMES,0.2144,48.9,기록,,,0
+LATANOPROST,CHEMBL1051,녹내장 점안 · FP 작용제(다른 기전 대조),DILI,0.1272,23.2,기록,,,0
+LATANOPROST,CHEMBL1051,녹내장 점안 · FP 작용제(다른 기전 대조),Carcinogens_Lagunin,0.0557,17.8,기록,,,0
+LATANOPROST,CHEMBL1051,녹내장 점안 · FP 작용제(다른 기전 대조),LD50_Zhu,2.2398,37.4,기록,,,
+LATANOPROST,CHEMBL1051,녹내장 점안 · FP 작용제(다른 기전 대조),CYP3A4_Veith,0.6188,86.2,기록,,,1
+LATANOPROST,CHEMBL1051,녹내장 점안 · FP 작용제(다른 기전 대조),CYP2D6_Veith,0.2576,75.1,기록,,,0
+LATANOPROST,CHEMBL1051,녹내장 점안 · FP 작용제(다른 기전 대조),HIA_Hou,0.9996,63.1,기록,,,1
+LATANOPROST,CHEMBL1051,녹내장 점안 · FP 작용제(다른 기전 대조),Caco2_Wang,-4.811,58.3,기록,,,
+LATANOPROST,CHEMBL1051,녹내장 점안 · FP 작용제(다른 기전 대조),Solubility_AqSolDB,-4.0047,32.3,기록,,,
+LATANOPROST,CHEMBL1051,녹내장 점안 · FP 작용제(다른 기전 대조),Lipophilicity_AstraZeneca,3.0463,80.4,기록,,,
+LATANOPROST,CHEMBL1051,녹내장 점안 · FP 작용제(다른 기전 대조),BBB_Martins,0.8477,62.1,기록,,,1

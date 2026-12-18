@@ -1,0 +1,4 @@
+﻿split,n,scaffolds,pchembl_mean,pchembl_sd
+test,1255,308,7.074,1.274
+train,5861,1626,7.241,1.151
+valid,1255,396,7.22,1.147

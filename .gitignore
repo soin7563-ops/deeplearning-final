@@ -1,0 +1,23 @@
+# 원자료는 공개 원본에서 스크립트로 다시 만든다(README의 재현 절차 참고).
+# GitHub 100 MB 파일 제한과 저장소 크기 때문에 커밋하지 않는다.
+data/chembl_37_chemreps.txt.gz
+data/chembl_37_id_smiles.zip
+data/ca2_activity_raw.csv
+
+# 1단계 전수 결과는 수백 MB다. 집계·상위 후보만 커밋한다.
+experiment/stage1_pass.csv
+
+# 도구 바이너리
+tools/
+
+# 모델 학습 중간 산출물
+models/chemprop/**/checkpoints/
+models/chemprop/**/*.ckpt
+
+# 파이썬
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# 교안 원본 재현 검증용(제출물 아님)
+validation_course/

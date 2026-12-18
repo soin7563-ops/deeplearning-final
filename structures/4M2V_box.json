@@ -1,0 +1,21 @@
+{
+  "pdb_id": "4M2V",
+  "ligand_code": "BZ1",
+  "ligand_atoms": 23,
+  "receptor_atoms": 4020,
+  "centre": [
+    -0.302,
+    4.806,
+    85.044
+  ],
+  "size": [
+    13.8,
+    20.2,
+    15.5
+  ],
+  "het_counts": {
+    "ZN": 1,
+    "BZ1": 23,
+    "HOH": 78
+  }
+}
