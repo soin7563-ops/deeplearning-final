@@ -176,10 +176,22 @@ OpenCode에서 Solar에 인증한 뒤(`/login` 또는 `/connect`; **API 키를 �
 출력에 남기지 않는다**), 저장소 루트에서 실행한다.
 
 ```powershell
-opencode run --model upstage/solar-pro4 "skill/screening-report/SKILL.md를 읽고 그 지시대로 보고서를 작성해 report/final.docx로 저장해라."
+opencode run --model upstage/solar-pro4 "skill/screening-report/SKILL.md를 읽고 그 지시대로 보고서를 작성해라."
 ```
 
+스킬이 시키는 순서는 두 단계다.
+
+1. Solar가 `report/final.md`에 본문을 쓴다. 쓸 수 있는 표기는 스킬이 정해 둔
+   것으로 제한된다.
+2. `python -I scripts/make_report_docx.py`를 실행해 `report/final.docx`를 만든다.
+
+글자 크기(본문 11 pt)와 그림 배치는 모델이 아니라 이 스크립트가 정한다. 그래서
+다시 생성해도 형식이 흔들리지 않는다.
+
 `opencode.json`에 `skills.paths: ["./skill"]`을 넣으면 스킬로 바로 부를 수 있다.
+
+본문이 어색하면 `report/final.md`를 손보지 않고 `SKILL.md`의 지시를 고친 뒤 다시
+생성한다. 본문만 고치면 다음 생성 때 같은 문제가 되풀이된다.
 
 ## 수업 실습 코드와 대조
 
