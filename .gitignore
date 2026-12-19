@@ -24,3 +24,6 @@ validation_course/
 
 # 중간에 저장하는 임시 결과물. 완성본만 남긴다.
 *.partial
+
+# Codex 작업 지시서. 제출물이 아니다.
+codex_task.md

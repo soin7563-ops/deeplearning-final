@@ -1,0 +1,325 @@
+"""제출물이 요건과 검수 지적사항을 실제로 충족하는지 기계적으로 검사한다.
+
+왜 필요한가
+
+작업을 누가 하든(사람이든 다른 AI든) "고쳤다"는 말만으로는 믿을 수 없다.
+특히 숫자는 그럴듯하게 지어내기 쉽다. 그래서 주장이 아니라 파일을 본다.
+
+검사는 세 묶음이다.
+
+1. 기본 정합성 - 깔때기, 개수, 근거 파일, 그림 파일
+2. 검수 지적사항 10건 - 각각이 실제로 반영됐는지
+3. 제출 요건 - 공지의 폴더 구조, 보고서 형식, 비밀 정보 유출
+
+사용법
+
+    python -I scripts/verify_submission.py
+
+통과하지 못한 항목만 고치면 된다. 종료 코드는 실패 건수다.
+"""
+import os
+import re
+import sys
+
+import pandas as pd
+
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+EXP = os.path.join(HERE, "experiment")
+FIG = os.path.join(HERE, "figures")
+REP = os.path.join(HERE, "report")
+SKILL = os.path.join(HERE, "skill", "screening-report", "SKILL.md")
+
+RESULTS = []
+
+
+def check(group, name, ok, detail="", fatal=False):
+    """검사 하나의 결과를 기록한다. ok가 None이면 '확인 불가'로 둔다."""
+    RESULTS.append({"묶음": group, "항목": name, "결과": ok,
+                    "설명": detail, "치명": fatal})
+
+
+def read_text(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except Exception:
+        return ""
+
+
+def csv(path):
+    p = path if os.path.isabs(path) else os.path.join(EXP, path)
+    try:
+        return pd.read_csv(p)
+    except Exception:
+        return None
+
+
+# ---------------------------------------------------------------- 1. 정합성
+def check_consistency():
+    g = "1. 기본 정합성"
+
+    f = csv("counts_funnel.csv")
+    if f is None:
+        check(g, "counts_funnel.csv 읽기", False, "파일 없음", fatal=True)
+        return
+    first = int(f.iloc[0]["남은 수"])
+    check(g, "깔때기 첫 행 = 2,897,819", first == 2897819, f"{first:,}", fatal=True)
+
+    vals = [int(v) for v in f["남은 수"] if str(v).strip() not in ("", "nan")]
+    mono = all(a >= b for a, b in zip(vals, vals[1:]))
+    bad = [r["단계"] for _, r in f.iterrows() if "!!" in str(r.get("비고", ""))]
+    check(g, "깔때기가 단조 감소", mono and not bad,
+          "증가한 단계: " + (", ".join(bad) if bad else "없음"), fatal=True)
+
+    cf, fc = csv("counts_final.csv"), csv("final_candidates.csv")
+    if cf is not None and fc is not None:
+        n = int(cf[cf.stage == "최종 후보"].n.iloc[0])
+        check(g, "최종 후보 수 == 표 행 수", n == len(fc), f"{n} vs {len(fc)}", fatal=True)
+        check(g, "최종 후보 골격이 모두 다름", fc.scaffold.nunique() == len(fc),
+              f"{fc.scaffold.nunique()}/{len(fc)}")
+
+    mr = csv("model_registry.csv")
+    if mr is not None:
+        miss = []
+        for s in mr["근거 파일"]:
+            for p in str(s).split(","):
+                p = p.strip()
+                if not p:
+                    continue
+                q = p if p.startswith("experiment") else os.path.join("experiment", p)
+                if not os.path.exists(os.path.join(HERE, q)):
+                    miss.append(p)
+        check(g, "model_registry의 근거 파일이 모두 실재", not miss, ", ".join(miss))
+
+    fi = csv(os.path.join(FIG, "figure_index.csv"))
+    if fi is not None:
+        miss = [x for x in fi.file if not os.path.exists(os.path.join(FIG, x))]
+        check(g, "figure_index의 PNG가 모두 실재", not miss, ", ".join(miss))
+
+    # 학습에 쓴 분자가 최종 후보에 섞이면 안 된다
+    ds = csv("activity_dataset.csv")
+    if ds is not None and fc is not None and "chembl_id" in ds:
+        leak = [i for i in fc.id if i in set(ds.chembl_id.astype(str))]
+        check(g, "최종 후보에 학습 분자 혼입 없음", not leak, ", ".join(leak), fatal=True)
+
+
+# ------------------------------------------------------- 2. 검수 지적사항 10건
+def check_audit_items():
+    g = "2. 검수 지적사항"
+    readme = read_text(os.path.join(HERE, "README.md"))
+    skill = read_text(SKILL)
+    figsrc = read_text(os.path.join(HERE, "scripts", "make_figures.py"))
+
+    # (1) 깔때기 논리: '싼 것부터'라는 틀린 주장이 남아 있으면 안 된다
+    b = csv("compute_budget.csv")
+    if b is not None:
+        sel = b[b["구분"] == "선별"]
+        per = sel["분자 하나당 코어·초"].astype(float).tolist()
+        not_mono = per[0] > max(per[1:4])
+        wrong_claim = ("싼 모델부터" in readme) or ("갈수록 분자 하나가 비싸진다" in figsrc)
+        check(g, "① 틀린 '싼 것부터' 주장이 제거됨", not (not_mono and wrong_claim),
+              "1단계가 2~4단계보다 비싼데 그 주장이 남아 있다" if wrong_claim else "",
+              fatal=True)
+
+    # (2) 1단계의 역할을 설명했는가
+    said = any(k in readme for k in ("관문", "전처리", "농축 장치가 아니"))
+    check(g, "② 1단계가 농축 장치가 아님을 설명", said,
+          "README에 1단계의 역할 설명이 없다")
+
+    # (3) 표적 선정: ADRB2 연관도가 더 높다는 사실을 적었는가
+    t = csv("target_selection.csv")
+    if t is not None:
+        ca = float(t[t.symbol == "CA2"].opentargets_assoc_score.iloc[0])
+        ad = float(t[t.symbol == "ADRB2"].opentargets_assoc_score.iloc[0])
+        need = ad > ca
+        check(g, "③ SKILL이 ADRB2 연관도 우위를 명시", (not need) or ("ADRB2" in skill),
+              f"CA2 {ca} < ADRB2 {ad}인데 SKILL에 언급이 없다", fatal=True)
+
+    # (4) 블라인드 검증: 골격 기지 여부를 밝혔는가
+    nv = csv("final_candidates_novelty.csv")
+    has_col = nv is not None and any("골격" in c for c in nv.columns)
+    check(g, "④ novelty 표에 골격 기지 여부 열", has_col,
+          "열이 없으면 '처음 보는 분자'로 오해된다")
+    check(g, "④ 시험 MAE와의 부당한 비교가 제거됨",
+          not ("0.710과 같은 수준" in readme or "시험 집합 MAE 0.710과 같은 수준" in readme),
+          "아는 골격의 오차를 처음 보는 골격의 MAE와 비교하면 안 된다")
+
+    # (5) 용해도로 실제로 걸렀는가
+    f = csv("counts_funnel.csv")
+    in_funnel = f is not None and any(("용해" in s) or ("logS" in s) for s in f["단계"])
+    check(g, "⑤ 깔때기에 용해도 단계가 있음", in_funnel,
+          "공지 3번이 solubility로 거르라고 명시한다", fatal=True)
+
+    cal = csv("solubility_threshold_calibration.csv")
+    if cal is None:
+        check(g, "⑤ 용해도 임계값을 승인약으로 검증", False, "보정 파일이 없다", fatal=True)
+    else:
+        col = next((c for c in cal.columns if "통과" in c or "pass" in c.lower()), None)
+        if col is None:
+            check(g, "⑤ 용해도 임계값을 승인약으로 검증", None, "통과 여부 열을 찾지 못함")
+        else:
+            allpass = cal[col].astype(str).str.lower().isin(["true", "1", "통과", "y", "yes"]).all()
+            check(g, "⑤ 승인약이 모두 통과하는 기준", allpass,
+                  f"{len(cal)}종 중 탈락 있음" if not allpass else f"{len(cal)}종 모두 통과",
+                  fatal=True)
+
+    fc = csv("final_candidates.csv")
+    if fc is not None and in_funnel and "예측 logS" in fc:
+        bad = int((fc["예측 logS"] < -6).sum())
+        check(g, "⑤ 최종 후보에 난용성(logS<-6) 없음", bad == 0, f"{bad}개 남아 있음")
+
+    # (6) 컷 숫자의 근거
+    cr = csv("stage_cut_rationale.csv")
+    check(g, "⑥ 단계별 컷 근거 파일 존재", cr is not None and len(cr) >= 4,
+          f"{0 if cr is None else len(cr)}행", fatal=True)
+
+    # (7) REINVENT 기록
+    mn = csv("models_not_used.csv")
+    hit = mn is not None and mn.iloc[:, 0].astype(str).str.contains("REINVENT", case=False).any()
+    check(g, "⑦ models_not_used에 REINVENT", hit,
+          "공지 5번이 명시한 도구다", fatal=True)
+
+    # (8) 화합물 수 차이 설명
+    check(g, "⑧ 공지 화합물 수(2,921,148) 차이 설명",
+          "2,921,148" in readme or "2921148" in readme,
+          "교수가 바로 비교할 숫자다")
+
+    # (9) SKILL 7절 근거 파일
+    check(g, "⑨ SKILL이 docking_verdict를 인용", "docking_verdict" in skill,
+          "도킹 배제 근거 세 가지가 담긴 파일이다")
+
+    # (10) SKILL 8절 지시와 결론 절
+    check(g, "⑩ SKILL에 8절(구조 설명) 지시",
+          bool(re.search(r"\*\*8절\.\*\*", skill)),
+          "공지 필수 3번이 최종 후보 구조 설명이다", fatal=True)
+    # '결론을 앞에 둔다' 같은 문체 지시에도 '결론'이 들어 있다. 차례 표의
+    # 행으로 있는지를 봐야 한다. 표 행은 | 숫자 | 제목 | 쪽 | ... 꼴이다.
+    has_concl = bool(re.search(r"^\|\s*\d+\s*\|[^|]*결론[^|]*\|", skill, re.M))
+    check(g, "⑩ SKILL 차례에 결론 절", has_concl,
+          "문체 지시의 '결론'이 아니라 차례의 한 절로 있어야 한다")
+
+    # 자리표시자가 남아 있으면 안 된다
+    check(g, "SKILL의 모델·추론수준 자리표시자 해소",
+          "PLACEHOLDER" not in skill,
+          "교수가 이 값대로 재현한다", fatal=True)
+
+
+# ------------------------------------------------------------ 3. 제출 요건
+def check_submission():
+    g = "3. 제출 요건"
+
+    for d in ("experiment", "skill", "report"):
+        check(g, f"{d}/ 폴더 존재", os.path.isdir(os.path.join(HERE, d)), fatal=True)
+
+    md = os.path.join(REP, "final.md")
+    dx = os.path.join(REP, "final.docx")
+    check(g, "report/final.md 존재", os.path.exists(md))
+    check(g, "report/final.docx 존재", os.path.exists(dx))
+
+    # 보고서가 참조한 그림이 실제로 있는가
+    if os.path.exists(md):
+        body = read_text(md)
+        refs = re.findall(r"!\[\]\(([^)]+)\)", body)
+        miss = [r for r in refs if not os.path.exists(os.path.join(HERE, r))]
+        check(g, "보고서가 참조한 그림이 모두 실재", not miss, ", ".join(miss), fatal=True)
+        check(g, "보고서에 그림이 충분히 들어감", len(refs) >= 10,
+              f"{len(refs)}장")
+        dup = [r for r in set(refs) if refs.count(r) > 1]
+        check(g, "같은 그림을 두 번 넣지 않음", not dup, ", ".join(dup))
+
+    # 본문 11 pt
+    if os.path.exists(dx):
+        try:
+            import docx
+            d = docx.Document(dx)
+            sizes = set()
+            for p in d.paragraphs:
+                for r in p.runs:
+                    if r.font.size is not None:
+                        sizes.add(r.font.size.pt)
+            body_ok = 11.0 in sizes
+            check(g, "본문 11 pt 적용", body_ok,
+                  "발견된 크기: " + ", ".join(f"{s:g}" for s in sorted(sizes)),
+                  fatal=True)
+            check(g, "문서에 그림이 삽입됨", len(d.inline_shapes) >= 10,
+                  f"{len(d.inline_shapes)}장")
+            check(g, "문서에 표가 삽입됨", len(d.tables) >= 3, f"{len(d.tables)}개")
+        except ImportError:
+            check(g, "본문 11 pt 적용", None, "python-docx 없음")
+
+    # 비밀 정보와 개인 경로
+    pat = re.compile(r"up_[A-Za-z0-9]{10,}|sk-[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}"
+                     r"|soin7563@")
+    # 이 검사기 자신은 빼야 한다. 찾으려는 문자열을 본문에 품고 있기 때문이다.
+    me = os.path.abspath(__file__)
+    hits = []
+    for root, dirs, files in os.walk(HERE):
+        dirs[:] = [x for x in dirs if x not in (".git", "tools", "models", "data")]
+        for fn in files:
+            if not fn.endswith((".md", ".py", ".csv", ".json", ".ps1", ".toml")):
+                continue
+            p = os.path.join(root, fn)
+            if os.path.abspath(p) == me:
+                continue
+            if pat.search(read_text(p)):
+                hits.append(os.path.relpath(p, HERE))
+    check(g, "API 키·개인 이메일 유출 없음", not hits, ", ".join(hits[:5]), fatal=True)
+
+    # 스크립트에 사용자 이름이 박힌 경로가 없어야 한다
+    sdir = os.path.join(HERE, "scripts")
+    bad = [f for f in os.listdir(sdir)
+           if f.endswith((".py", ".ps1"))
+           and os.path.abspath(os.path.join(sdir, f)) != me
+           and "csb75" in read_text(os.path.join(sdir, f))]
+    check(g, "스크립트에 하드코딩된 개인 경로 없음", not bad, ", ".join(bad))
+
+
+def main():
+    check_consistency()
+    check_audit_items()
+    check_submission()
+
+    width = max(len(r["항목"]) for r in RESULTS) + 2
+    group = None
+    n_fail = n_unknown = 0
+    for r in RESULTS:
+        if r["묶음"] != group:
+            group = r["묶음"]
+            print(f"\n{group}")
+            print("-" * (width + 30))
+        if r["결과"] is None:
+            mark, n_unknown = "확인불가", n_unknown + 1
+        elif r["결과"]:
+            mark = "통과"
+        else:
+            mark = "실패!!" if r["치명"] else "실패"
+            n_fail += 1
+        line = f"  {r['항목']:<{width}} {mark}"
+        if r["설명"] and not r["결과"]:
+            line += f"   <- {r['설명']}"
+        elif r["설명"] and r["결과"]:
+            line += f"   ({r['설명']})"
+        print(line)
+
+    total = len(RESULTS)
+    print()
+    print("=" * (width + 30))
+    print(f"전체 {total}건 · 통과 {total - n_fail - n_unknown} · "
+          f"실패 {n_fail} · 확인불가 {n_unknown}")
+    fatal = [r["항목"] for r in RESULTS if r["결과"] is False and r["치명"]]
+    if fatal:
+        print("\n먼저 고쳐야 할 것 (치명):")
+        for x in fatal:
+            print(f"  - {x}")
+    if n_fail == 0:
+        print("\n모든 검사를 통과했다.")
+    return n_fail
+
+
+if __name__ == "__main__":
+    sys.exit(main())
