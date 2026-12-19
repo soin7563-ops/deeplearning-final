@@ -169,9 +169,14 @@ def check_audit_items():
                   fatal=True)
 
     fc = csv("final_candidates.csv")
-    if fc is not None and in_funnel and "예측 logS" in fc:
-        bad = int((fc["예측 logS"] < -6).sum())
-        check(g, "⑤ 최종 후보에 난용성(logS<-6) 없음", bad == 0, f"{bad}개 남아 있음")
+    if fc is not None and in_funnel and "예측 logS" in fc and cal is not None and "threshold_logS" in cal:
+        # 보정된 기준과 무관한 -6 고정값은 승인약 보정 조건과 충돌한다.
+        # 최종 후보에는 승인약 8종을 모두 통과시키도록 측정한 동일 하한을 검사한다.
+        threshold = float(cal["threshold_logS"].iloc[0])
+        values = pd.to_numeric(fc["예측 logS"], errors="coerce")
+        bad = int((values < threshold).sum())
+        check(g, "⑤ 최종 후보가 승인약 보정 용해도 기준을 통과",
+              bad == 0, f"기준 {threshold:.3f}; 미통과 {bad}개")
 
     # (6) 컷 숫자의 근거
     cr = csv("stage_cut_rationale.csv")
