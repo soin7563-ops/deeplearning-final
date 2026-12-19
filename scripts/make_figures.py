@@ -423,7 +423,7 @@ def fig_compute_budget():
     ax.set_xticklabels(lab, fontsize=8.5)
     ax.yaxis.set_major_formatter(FuncFormatter(plain))
     ax.set_ylabel("분자 하나당 코어·초 (로그 눈금)")
-    ax.set_title("뒤 단계로 갈수록 분자 하나가 비싸진다")
+    ax.set_title("분자당 비용과 처리량을 함께 고려한 단계 설계")
     for xx, v in zip(x, b.per):
         ax.text(xx, v * 1.7, f"{v:,.3g}", ha="center", fontsize=8.8, color=F.INK)
     ax.set_ylim(b.per.min() / 5, b.per.max() * 60)

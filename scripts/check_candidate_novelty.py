@@ -17,6 +17,8 @@
 import csv, json, math, os, sys, time, urllib.parse, urllib.request
 
 import pandas as pd
+from rdkit import Chem
+from rdkit.Chem.Scaffolds import MurckoScaffold as Murcko
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXP = os.path.join(HERE, "experiment")
@@ -45,10 +47,16 @@ def main():
     d = pd.read_csv(src)
     print(f"후보 {len(d)}개에 대해 ChEMBL의 CA2 활성 기록을 조회한다")
 
+    training = pd.read_csv(os.path.join(EXP, "activity_dataset.csv"))
+    train_scaffolds = set()
+    for smi in training["smiles"].dropna():
+        mol = Chem.MolFromSmiles(smi)
+        if mol:
+            train_scaffolds.add(Murcko.MurckoScaffoldSmiles(mol=mol) or "(acyclic)")
     rows = []
-    for i, r in enumerate(d.itertuples(), 1):
+    for i, (_, r) in enumerate(d.iterrows(), 1):
         res = get("activity", {
-            "molecule_chembl_id": r.id,
+            "molecule_chembl_id": r["id"],
             "target_chembl_id": CA2,
             "limit": 100,
             "format": "json",
@@ -77,16 +85,19 @@ def main():
             if best == "" or v > best:
                 best, best_src = round(v, 2), src
 
+        mol = Chem.MolFromSmiles(r["smiles"])
+        scaffold = Murcko.MurckoScaffoldSmiles(mol=mol) or "(acyclic)"
         rows.append({
-            "순위": r.순위,
-            "chembl_id": r.id,
-            "예측 pChEMBL(LightGBM)": r.pred_pchembl,
-            "예측 pChEMBL(Chemprop)": round(float(r.pred_chemprop), 3),
+            "학습 골격 포함": int(scaffold in train_scaffolds),
+            "순위": r["순위"],
+            "chembl_id": r["id"],
+            "예측 pChEMBL(LightGBM)": r["pred_pchembl"],
+            "예측 pChEMBL(Chemprop)": round(float(r["pred_chemprop"]), 3),
             "CA2 활성 기록 수": len(acts),
             "기록된 측정 종류": ", ".join(types),
             "실측 pChEMBL": best,
             "실측값 출처": best_src,
-            "예측 오차(log)": (round(abs(float(r.pred_pchembl) - best), 2)
+            "예측 오차(log)": (round(abs(float(r["pred_pchembl"]) - best), 2)
                            if best != "" else ""),
             "판정": ("CA2 활성이 이미 보고된 분자" if acts
                    else "CA2 활성 기록 없음 (모델 예측만 있음)"),
@@ -115,7 +126,7 @@ def main():
         err = pd.to_numeric(k["예측 오차(log)"], errors="coerce").dropna()
         if len(err):
             print(f"\n이 분자들에 대한 평균 절대오차 {err.mean():.2f} log "
-                  f"(시험 집합 MAE 0.710과 비교할 수 있다)")
+                  f"(표본 {len(err)}건; 시험 MAE와 직접 비교하지 않는다)")
     print("\n저장: experiment/final_candidates_novelty.csv")
 
 

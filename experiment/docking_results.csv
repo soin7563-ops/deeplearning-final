@@ -281,11 +281,9 @@ CHEMBL4569531,NS(=O)(=O)c1ccc(-n2ncc(N3CCCCCC3)c(Cl)c2=O)cc1,ok,-5.603,227.7,
 CHEMBL140481,NS(=O)(=O)c1nc2ccc(OCCOS(=O)(=O)C(F)(F)C(F)(F)C(F)(F)C(F)(F)F)cc2s1,timeout,,300.3,300초를 넘겨 중단했다
 CHEMBL3138174,C[C@H](CCC(=O)OCCOc1ccc2nc(S(N)(=O)=O)sc2c1)[C@H]1CC[C@H]2[C@@H]3C(=O)C[C@@H]4CC(=O)CC[C@]4(C)[C@H]3CC(=O)[C@]12C,timeout,,301.3,300초를 넘겨 중단했다
 CHEMBL3137780,C[C@H](CCC(=O)Oc1ccc2nc(S(N)(=O)=O)sc2c1)[C@H]1CC[C@H]2[C@@H]3C(=O)C[C@@H]4CC(=O)CC[C@]4(C)[C@H]3CC(=O)[C@]12C,timeout,,300.9,300초를 넘겨 중단했다
-CHEMBL1185544,Cc1c2cc(c(C)[n+]1-c1ccc(S(=O)(=O)Nc3nnc(S(N)(=O)=O)s3)cc1)CCCCCCCCC2,timeout,,300.7,300초를 넘겨 중단했다
 CHEMBL445650,NS(=O)(=O)c1nnc(NS(=O)(=O)c2ccc(N/C(S)=N/Nc3c(F)c(F)c(F)c(F)c3F)cc2)s1,timeout,,300.3,300초를 넘겨 중단했다
 CHEMBL3138424,C[C@H](CCC(=O)Nc1ccc2nc(S(N)(=O)=O)sc2c1)[C@H]1CC[C@H]2[C@@H]3C(=O)C[C@@H]4CC(=O)CC[C@]4(C)[C@H]3CC(=O)[C@]12C,timeout,,301.5,300초를 넘겨 중단했다
 CHEMBL5566447,O=C(COc1ccc(N2C(=O)[C@@H]3[C@@H]4C=C[C@@H]([C@H]5C[C@@H]45)[C@@H]3C2=O)cc1)c1ccc(C(=O)c2ccccc2)cc1,timeout,,300.8,300초를 넘겨 중단했다
-CHEMBL5176458,CSCC[C@@H](NC(=O)OCc1ccccc1)C(=O)NCCc1ccc(S(N)(=O)=O)cc1,timeout,,300.5,300초를 넘겨 중단했다
 CHEMBL3137762,C[C@H](CCC(=O)NCCC(=O)Nc1nnc(S(N)(=O)=O)s1)[C@H]1CC[C@H]2[C@@H]3C(=O)C[C@@H]4CC(=O)CC[C@]4(C)[C@H]3CC(=O)[C@]12C,timeout,,301.0,300초를 넘겨 중단했다
 CHEMBL3814523,NS(=O)(=O)c1nnc(NC(=O)c2ccc(N3C4=C(C(=O)CCC4)C(c4ccc(Cl)cc4)C4=C3CCCC4=O)cc2)s1,timeout,,300.8,300초를 넘겨 중단했다
 CHEMBL3137793,C[C@H](CCC(=O)Nc1nnc(S(N)(=O)=O)s1)[C@H]1CC[C@H]2[C@@H]3C(=O)C[C@@H]4CC(=O)CC[C@]4(C)[C@H]3CC(=O)[C@]12C,timeout,,300.9,300초를 넘겨 중단했다
@@ -303,3 +301,5 @@ CHEMBL3814420,Cc1ccc(C2C3=C(CCCC3=O)N(c3ccc(C(=O)Nc4nnc(S(N)(=O)=O)s4)cc3)C3=C2C
 CHEMBL5075948,Cc1cn([C@H]2C[C@@H](n3cc(COC(=O)c4ccc(S(N)(=O)=O)cc4)nn3)[C@@H](CO)O2)c(=O)[nH]c1=O,timeout,,300.5,300초를 넘겨 중단했다
 CHEMBL1579501,COCCN=C1OC(=O)N2C(=O)C3=C4[C@@H](C[C@H]5C(=O)N(c6ccccc6)C(=O)[C@H]5[C@H]4[C@@]12Cc1ccccc1)[C@H]1C(=O)N(c2ccccc2)C(=O)[C@H]1[C@H]3C,timeout,,301.0,300초를 넘겨 중단했다
 CHEMBL4632724,Cc1cn([C@H]2C[C@H](n3cc(COC(=O)c4ccc(S(N)(=O)=O)cc4)nn3)[C@@H](CO)O2)c(=O)[nH]c1=O,timeout,,300.4,300초를 넘겨 중단했다
+CHEMBL5176458,CSCC[C@@H](NC(=O)OCc1ccccc1)C(=O)NCCc1ccc(S(N)(=O)=O)cc1,ok,-7.772,86.8,
+CHEMBL1185544,Cc1c2cc(c(C)[n+]1-c1ccc(S(=O)(=O)Nc3nnc(S(N)(=O)=O)s3)cc1)CCCCCCCCC2,ok,-6.735,181.7,

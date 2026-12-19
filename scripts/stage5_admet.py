@@ -145,6 +145,18 @@ def main():
         print(f"  !! 출력에 없는 백분위 지표: {missing} "
               f"(admet_endpoint_selection.csv에 0으로 기록)")
 
+    cal_p = os.path.join(EXP, "solubility_threshold_calibration.csv")
+    if os.path.exists(cal_p):
+        cal = pd.read_csv(cal_p)
+        threshold = float(cal["threshold_logS"].iloc[0])
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from build_final_candidates import predict_solubility
+        sol = predict_solubility(judged["smiles"].tolist())
+        judged["predicted_logS"] = sol
+        judged["solubility_pass"] = [int(v is not None and v >= threshold) for v in sol]
+        for i, value in enumerate(sol):
+            if value is None or value < threshold:
+                fail_reason[i].append(f"solubility logS below {threshold:.3f}")
     judged["fail_reasons"] = ["; ".join(r) for r in fail_reason]
     judged["admet_pass"] = [int(not r) for r in fail_reason]
     judged.to_csv(os.path.join(EXP, "stage5_admet_judged.csv"), index=False,
@@ -156,6 +168,10 @@ def main():
         w = csv.writer(f)
         w.writerow(["stage", "n", "note"])
         w.writerow(["ADMET 입력", len(judged), os.path.basename(a.input)])
+        if "solubility_pass" in judged.columns:
+            cal = pd.read_csv(os.path.join(EXP, "solubility_threshold_calibration.csv"))
+            w.writerow(["용해도 통과", int(judged["solubility_pass"].sum()),
+                        f"승인약 8종 예측 최솟값 이상: {float(cal['threshold_logS'].iloc[0]):.3f}"])
         w.writerow(["ADMET 통과", n_pass,
                     "탈락 기준: " + ", ".join(f"{n} 백분위<={t}" for n, t, r, _ in RULES
                                            if r == "탈락" and t is not None)])

@@ -14,8 +14,8 @@ description: 녹내장 표적 CA2(탄산무수화효소 II) 가상 스크리닝 
 
 ## 작성 모델과 추론 수준
 
-- 모델: `SOLAR_MODEL_PLACEHOLDER`
-- reasoning_effort: `REASONING_PLACEHOLDER`
+- 모델: `solar-pro-4`
+- reasoning_effort: `high` (Upstage 공식 API 문서에서 유효값 확인: https://console.upstage.ai/api)
 
 지정할 수 없는 환경이면 그 사실을 한 줄로 알리고 계속 진행한다.
 
@@ -56,20 +56,27 @@ description: 녹내장 표적 CA2(탄산무수화효소 II) 가상 스크리닝 
 | 절 | 제목 | 쪽 | 반드시 쓸 근거 파일 | 넣을 그림 (파일 이름 그대로) |
 |---|---|---|---|---|
 | 1 | 질병과 표적 선정 | 1.5 | `target_selection.csv`, `target_selection_sources.csv` | — |
-| 2 | 선별 설계와 계산 자원 | 1.5 | `model_registry.csv`, `compute_budget.csv`, `compute_counterfactual.csv` | `fig10_compute_budget.png` |
+| 2 | 선별 설계와 계산 자원 | 1.5 | `model_registry.csv`, `compute_budget.csv`, `compute_counterfactual.csv`, `stage_cut_rationale.csv` | `fig10_compute_budget.png` |
 | 3 | 쓴 모델과 고른 이유 | 2.5 | `model_lgbm_metrics.csv`, `model_chemprop_metrics.csv`, `model_solubility_metrics.csv`, `model_agreement.csv` | `fig03_activity_model.png`, `fig09_model_comparison.png`, `fig04_solubility_model.png` |
 | 4 | 판정 기준을 정한 근거 | 1.5 | `filter_selection_positive_controls.csv`, `activity_scale_agreement.csv`, `admet_threshold_calibration.csv` | `fig01_filter_calibration.png`, `fig02_scale_agreement.png`, `fig05_admet_calibration.png` |
-| 5 | 단계별 결과 | 1.5 | `counts_funnel.csv`, `stage2_score_histogram.csv` | `fig07_funnel.png`, `fig06_score_distribution.png` |
+| 5 | 단계별 결과 | 1.5 | `counts_funnel.csv`, `stage2_score_histogram.csv`, `solubility_threshold_calibration.csv`, `stage_cut_rationale.csv` | `fig07_funnel.png`, `fig06_score_distribution.png` |
 | 6 | 깔때기가 작동했는지 확인 | 1.5 | `enrichment_validation.csv`, `final_candidates_novelty.csv` | `fig08_enrichment.png` |
-| 7 | 도킹과 그 한계 | 1 | `redocking_validation.csv`, `redocking_sweep.csv` | `fig11_redocking.png` |
+| 7 | 도킹과 그 한계 | 1 | `redocking_validation.csv`, `redocking_sweep.csv`, `docking_verdict.csv`, `docking_agreement.csv`, `docking_summary.csv` | `fig11_redocking.png` |
 | 8 | 최종 후보 | 1.5 | `final_candidates.csv`, `final_candidates_novelty.csv` | `fig12_final_structures.png` |
 | 9 | 화학 공간 확장 | 1 | `counts_generated.csv`, `chemical_space_comparison.csv` | `fig13_chemical_space.png` |
 | 10 | 한계와 하지 않은 것 | 0.5 | `models_not_used.csv` | — |
+| 11 | 결론 | 0.5 | `counts_funnel.csv`, `enrichment_validation.csv`, `final_candidates.csv` | — |
 
 그림은 모두 13장이다. 위 표에 13장이 한 번씩만 나온다. 같은 그림을 두 번 넣지
 않고, 표에 없는 그림을 지어내지 않는다.
 
 ## 각 절에서 반드시 말할 것
+
+**1절 표적 선정:** 연관도만 보면 ADRB2(0.6284)가 CA2(0.6187)보다 높다. CA2 선정 이유는 활성 기록 13,051건, PDB 구조 1,277개, 승인약 존재이며 이 수치를 그대로 쓴다. 연관도 우위만으로 CA2를 골랐다고 쓰지 않는다.
+
+**8절.** 최종 후보의 1차 설폰아미드 보유 수, MW·cLogP·TPSA·예측 logS 범위, 골격 고유성을 실제 파일에서 계산해 설명한다. 강한 활성(pChEMBL≥8)의 95.3%와 약한 활성(<6)의 45.8%에서 1차 설폰아미드가 관찰됐다는 근거를 연결한다.
+
+**11절 결론:** 수행한 일, 확인된 결과, 확인되지 않은 점을 세 문단으로 요약한다.
 
 이 연구의 핵심은 **기준을 임의로 정하지 않고 측정해서 정했다**는 점이다.
 아래 내용이 빠지면 보고서의 요점이 사라진다.
@@ -79,9 +86,9 @@ description: 녹내장 표적 CA2(탄산무수화효소 II) 가상 스크리닝 
 있다. CA2가 다른 후보보다 나은 점을 표로 보인다. 구조는 4M2R을 썼고, 해상도가
 더 좋은 4M2V는 변이가 8군데 들어간 조작 단백질이라 쓰지 않았다는 점을 밝힌다.
 
-**2절.** GPU도 Docker도 없는 PC에서 했다는 제약을 먼저 적는다. 그래서 분자
-하나당 비용이 싼 모델을 앞에 두었다. `compute_counterfactual.csv`에서
+**2절.** GPU도 Docker도 없는 PC에서 했다는 제약을 먼저 적는다. 비용은 분자당 계산량과 처리 분자 수의 곱이다. 1단계는 모든 SMILES를 해석·표준화하는 전처리 관문이므로 2~4단계보다 분자당 비용이 높을 수 있다. `compute_counterfactual.csv`에서
 도킹을 전수로 돌렸을 때의 소요 일수를 인용한다. 이 수치가 단계 순서의 근거다.
+`stage_cut_rationale.csv`의 컷 크기와 다음 단계 예상 계산량을 근거로 각 컷을 설명한다.
 
 **3절.** 두 활성 모델의 성능이 사실상 같았다는 사실을 분명히 적는다.
 그래프 신경망이 지문 기반 모델을 이기지 못했다. 그래서 한쪽만 쓰지 않고
@@ -92,20 +99,23 @@ description: 녹내장 표적 CA2(탄산무수화효소 II) 가상 스크리닝 
 - Brenk 필터는 승인약 7종 중 2종을 떨어뜨려 쓰지 않았다.
 - Kd는 Ki와 55.8%만 일치해 합치지 않았다. Ki와 IC50은 90.0% 일치해 합쳤다.
 - ADMET 확률 0.5 기준은 승인약 8종 중 7종을 떨어뜨려, 승인약 대비 백분위로 바꿨다.
+- 용해도 logS 하한은 승인된 녹내장·CA2 약물 8종의 예측값을 구한 뒤 최솟값으로 정했고, 8종 모두 통과했다. 보정값과 판정은 `solubility_threshold_calibration.csv`에 있다.
 
 **6절.** 농축 배수는 **학습에 쓰지 않은 활성 분자로만** 계산했다는 점을 반드시
 밝힌다. 학습에 쓴 분자가 위로 오는 것은 성능 근거가 아니다.
 `final_candidates_novelty.csv`에 학습에 쓰이지 않은 분자에 대한 예측과 실측
 비교가 있으면 그 내용을 적는다. 다만 **두 건은 표본이 작다**는 점을 함께 적는다.
 
-**7절.** 재도킹 검증에 실패했다는 사실을 숨기지 않는다. 설정 7가지를 모두
-시도했고 모두 기준을 넘지 못했다. 그래서 도킹 점수를 거르는 데 쓰지 않고
-기록만 했다. CA2가 아연 금속효소라는 점과 연결해 설명한다.
+**7절.** 재도킹 검증 실패(RMSD 3.26~3.38 Å), 변별력 없음(후보 89%가 승인약보다 좋은 점수), 활성 모델과 불일치(Spearman +0.138 / −0.093)의 세 이유로 도킹을 배제했다고 쓴다. 설정 7가지를 모두 시도했고 모두 기준을 넘지 못했다. CA2가 아연 금속효소라는 점과 연결해 설명한다.
+
+**④ 블라인드 검증:** CHEMBL3608873·CHEMBL3608874는 학습 분자에는 없지만 두 분자의 골격은 학습 자료에 있다. 시험 MAE와 오차를 비교하지 않는다. 두 사례는 통계가 아니다.
 
 **9절.** `counts_generated.csv`가 없으면 이 절을 통째로 뺀다. 있으면 생성 방법과,
 새로 만든 분자가 ChEMBL 후보보다 점수가 낮다는 사실을 함께 적는다.
 
 **10절.** `models_not_used.csv`의 내용을 표로 싣는다. 쓰지 않은 것과 그 이유다.
+
+**5절 용해도:** 2,000개 ADMET 입력 분자에 대해 승인약 예측 최솟값으로 보정한 logS 하한을 적용했다. 각 컷의 다음 단계 비용·예상 계산량은 `stage_cut_rationale.csv`에서 읽는다.
 
 ---
 

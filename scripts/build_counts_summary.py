@@ -30,6 +30,8 @@ FUNNEL = [
      "같은 Bemis-Murcko 골격당 최대 3개"),
     ("그래프 신경망 재순위 상위", "counts_stage4.csv", "4단계 상위 선택",
      "Chemprop D-MPNN으로 다시 매긴 순위의 상위"),
+    ("용해도 기준 통과", "counts_stage5.csv", "용해도 통과",
+     "승인약 예측 logS 최솟값으로 보정한 용해도 하한"),
     ("ADMET 통과", "counts_stage5.csv", "ADMET 통과",
      "승인약으로 보정한 백분위 기준"),
     # 도킹은 여기에 넣지 않는다. 재도킹 검증에 실패해 후보를 거르는 데 쓰지

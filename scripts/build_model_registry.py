@@ -110,6 +110,8 @@ MODELS = [
 ]
 
 NOT_USED = [
+    ("REINVENT", "생성 모델 기반 화학 공간 확장",
+     "PyPI에 없고 사전학습 모델은 Zenodo 별도 배포다. 남은 일정 안에 별도 환경을 구성하기 어려워 BRICS 조각 재조합으로 대신했다."),
     ("GNINA v1.3.3", "CNN 점수함수 도킹",
      "NVIDIA GPU와 Docker가 필요하다. 이 PC에는 둘 다 없고 배포 이미지(약 23.6 GB)도 "
      "받지 못했다. 같은 일을 하는 CPU 프로그램인 AutoDock Vina로 대체했다."),
