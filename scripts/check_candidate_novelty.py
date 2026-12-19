@@ -47,7 +47,7 @@ def main():
     d = pd.read_csv(src)
     print(f"후보 {len(d)}개에 대해 ChEMBL의 CA2 활성 기록을 조회한다")
 
-    training = pd.read_csv(os.path.join(EXP, "activity_dataset.csv"))
+    training = pd.read_csv(os.path.join(HERE, "data", "ca2_train.csv"))
     train_scaffolds = set()
     for smi in training["smiles"].dropna():
         mol = Chem.MolFromSmiles(smi)

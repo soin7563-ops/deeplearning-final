@@ -27,6 +27,8 @@ ChEMBL 37 배포 파일 `chembl_37_chemreps.txt.gz`의 행 수를 사용했다. 
 | `activity_dataset.csv` | 학습에 쓴 CA2 활성 자료 8,371개 |
 | `activity_scale_agreement.csv` | Ki·IC50·Kd가 서로 얼마나 일치하는지. Kd를 뺀 근거 |
 | `activity_split_summary.csv` | 골격 기준 학습/검증/시험 분할. 골격 겹침 0 |
+| `solubility_threshold_calibration.csv` | 승인약 8종 예측값에서 정한 용해도 하한과 통과 여부 |
+| `stage_cut_rationale.csv` | 단계 컷과 다음 단계 측정 비용으로 계산한 예상량 |
 
 ## 판정 기준을 정한 근거
 
