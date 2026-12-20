@@ -17,7 +17,7 @@
 
   1. 구조      제목 하나, 절 번호와 제목이 스킬의 차례와 같은가
   2. 변환      파이프 표의 칸 수가 맞는가 (변환기가 조용히 버리는 지점)
-  3. 그림      13장이 정해진 절에, 캡션과 자료 줄을 달고 있는가
+  3. 그림      14장이 정해진 절에, 글보다 앞에, 캡션을 달고 있는가
   4. 분량      표·문단·열 수가 상한 안인가
   5. 말투      스킬의 지시문이 본문에 그대로 새어 나왔는가
   6. 내용      반드시 말해야 할 한계와 결론이 들어 있는가
@@ -44,7 +44,7 @@ SKILL = os.path.join(HERE, "skill", "screening-report", "SKILL.md")
 
 # 분량 상한. 글자 수가 아니라 셀 수 있는 것으로 정해 둔다. 아래 값으로 실제
 # 변환해 Word에서 재 보니 15쪽이었다(상한 20쪽).
-MAX_TABLES = 10
+MAX_TABLES = 4
 MAX_COLS = 7
 MAX_PARAS = 55
 PAGE_CAP = 20          # 과제 요구사항: 최대 20장
@@ -112,7 +112,7 @@ def skill_outline():
 def section_prose(lines):
     """절마다 산문 글자 수를 센다(공백 제외).
 
-    표 안의 글, 그림 캡션, 자료 줄은 세지 않는다. 그것까지 세면 모델이
+    표 안의 글, 그림 캡션, 표 제목은 세지 않는다. 그것까지 세면 모델이
     분량을 맞추려고 그림이나 표를 지운다. 시각화가 배점인데 본말전도다.
     줄일 수 있는 것이 산문뿐이어야 한다.
     """
@@ -212,16 +212,17 @@ def check_tables(lines):
             if cells(row) != head:
                 faults.append(f"{k}행: 머리글 {head}칸 / 본문 {cells(row)}칸")
 
-        nxt = [x.strip() for x in lines[i:i + 3] if x.strip()]
-        if not any(x.startswith(("자료:", "출처:")) for x in nxt):
+        # 표 제목은 표 바로 위에 온다.
+        prev = [x.strip() for x in lines[max(0, start - 3):start] if x.strip()]
+        if not (prev and re.match(r"^표\s*\d+\.", prev[-1])):
             no_src.append(start + 1)
 
     check(g, "표의 칸 수가 모든 행에서 같음", not faults, "; ".join(faults[:4]))
     check(g, f"표가 {MAX_TABLES}개 이하", n_tab <= MAX_TABLES, f"{n_tab}개")
     check(g, f"표의 열이 {MAX_COLS}개 이하", widest <= MAX_COLS,
           f"가장 넓은 표 {widest}열 — 칸마다 줄바꿈이 생겨 쪽수를 밀어낸다")
-    check(g, "모든 표 아래에 자료 줄", not no_src,
-          f"자료 줄이 없는 표: {no_src}행")
+    check(g, "모든 표 위에 '표 N.' 제목", not no_src,
+          f"제목이 없는 표: {no_src}행 — 붙이려면 모든 표에 붙인다")
     return n_tab
 
 
@@ -230,14 +231,27 @@ def check_figures(lines):
     g = "3. 그림"
     _, want, _, _ = skill_outline()
 
-    sec, seen, caps, no_src, bad_sec = 0, [], [], [], []
+    n_fig_want = sum(len(v) for v in want.values()) if want else 14
+
+    # 절마다 첫 그림 앞에 문단이 몇 개나 쌓였는지. 그림이 글보다 앞에 서야 한다.
+    sec, seen, caps, bad_sec, lag = 0, [], [], [], {}
+    par, first_done = 0, set()
     for i, ln in enumerate(lines):
         m = re.match(r"^##\s+(\d+)\.", ln)
         if m:
-            sec = int(m.group(1))
-        m = re.match(r"^!\[.*?\]\((.+?)\)\s*$", ln.strip())
-        if not m:
+            sec, par = int(m.group(1)), 0
             continue
+        s = ln.strip()
+        m = re.match(r"^!\[.*?\]\((.+?)\)\s*$", s)
+        if not m:
+            if (s and not s.startswith(("|", "#", "```", "그림 ", "표 "))
+                    and not re.match(r"^\|[\s:|-]+\|$", s)):
+                par += 1
+            continue
+        if sec not in first_done:
+            first_done.add(sec)
+            if par > 1:
+                lag[sec] = par
         rel = m.group(1)
         seen.append(rel)
         name = os.path.basename(rel)
@@ -247,12 +261,13 @@ def check_figures(lines):
                            f"{owner[0] if owner else '어느 절에도'}절")
         # 캡션은 그림 바로 다음의 빈 줄 아닌 줄이다
         rest = [x.strip() for x in lines[i + 1:i + 6] if x.strip()]
-        cap = rest[0] if rest else ""
-        caps.append(cap)
-        if not any(x.startswith(("자료:", "출처:")) for x in rest[:4]):
-            no_src.append(name)
+        caps.append(rest[0] if rest else "")
 
-    check(g, "그림이 13장", len(seen) == 13, f"{len(seen)}장")
+    check(g, f"그림이 {n_fig_want}장", len(seen) == n_fig_want, f"{len(seen)}장")
+
+    check(g, "절마다 그림이 첫 문단 바로 뒤에", not lag,
+          "; ".join(f"{k}절은 문단 {v}개 뒤" for k, v in sorted(lag.items()))
+          + " — 도입은 한 문장까지다")
 
     miss = [r for r in seen if not os.path.exists(os.path.join(HERE, r))]
     check(g, "그림 파일이 모두 실재", not miss, ", ".join(miss))
@@ -273,8 +288,6 @@ def check_figures(lines):
     short = [f"그림 {n}" for n, c in zip(nums, caps) if len(c) < 20]
     check(g, "캡션이 제목만으로 끝나지 않음", not short,
           f"{', '.join(short)} — 무엇을 재서 무엇을 알 수 있는지 한 문장을 붙인다")
-
-    check(g, "모든 그림 아래에 자료 줄", not no_src, ", ".join(no_src))
 
     want_all = sorted({f for v in want.values() for f in v})
     got_all = sorted({os.path.basename(r) for r in seen})
@@ -435,18 +448,23 @@ def check_voice(lines, body):
     check(g, "본문에 영어 문장이 없음", not eng,
           f"{len(eng)}건: " + " / ".join(eng[:2]))
 
-    # 자료 줄은 그림 캡션 다음과 표 바로 아래, 두 자리에만 둔다. 2차
-    # 생성본은 문단마다 붙여 80줄이 됐다. 읽는 흐름을 끊고 쪽수를 민다.
-    stray = []
-    for i, ln in enumerate(lines):
-        if not ln.strip().startswith("자료:"):
-            continue
-        prev = next((lines[j].strip() for j in range(i - 1, -1, -1)
-                     if lines[j].strip()), "")
-        if not (prev.startswith("|") or re.match(r"^\*?\*?그림\s*\d+\.", prev)):
-            stray.append(i + 1)
-    check(g, "자료 줄이 그림·표 아래에만 있음", not stray,
-          f"문단 뒤에 붙은 자료 줄 {len(stray)}개: {stray[:6]}행")
+    # 파일 이름은 본문에 적지 않는다. 출처는 제목 아래 한 줄이 밝힌다.
+    # 4차 생성본은 48군데 적었다(자료 줄 17 + 문장 속 괄호 31).
+    src_line = next((i for i, x in enumerate(lines)
+                     if "experiment/" in x
+                     and ("수치" in x or "계산 결과" in x)), None)
+    hits = [i + 1 for i, x in enumerate(lines)
+            if ".csv" in x and i != src_line]
+    check(g, "본문에 파일 이름이 없음", not hits,
+          f"{len(hits)}군데: {hits[:8]}행 — 출처는 제목 아래 한 줄이 맡는다")
+
+    stray = [i + 1 for i, x in enumerate(lines)
+             if x.strip().startswith(("자료:", "출처:"))]
+    check(g, "자료 줄을 쓰지 않음", not stray,
+          f"{len(stray)}개: {stray[:8]}행")
+
+    check(g, "제목 아래에 출처 한 줄", src_line is not None,
+          "'이 보고서의 모든 수치는 …experiment/… 에서 나왔다' 한 줄이 없다")
 
     # 영어 명령문. 보고서는 한국어이므로 영어 명령문이 있으면 지시가 샌 것이다.
     # 제목·표·그림 줄을 먼저 걷어내야 한다. 섞어 두면 문장이 "## 11. 결론
@@ -493,6 +511,10 @@ def check_content(body):
 
     NEED = [
         ("표적 선정 근거 (ADRB2 연관도 우위)", ["ADRB2", "0.6284"]),
+        # "1,255"만으로는 안 된다. 3절의 시험 집합 크기가 공교롭게 1,255라서
+        # 그 숫자만 찾으면 1절을 안 써도 통과해 버린다. 해상도를 함께 본다.
+        ("CA2를 고른 근거 (2.5 Å 이하 결합 구조 수)", ["2.5Å", "2.5 Å"]),
+        ("ADRB2가 승인약에서 앞선다는 불리한 사실", ["36종", "36개"]),
         ("결정 구조 4M2R과 4M2V 제외 이유", ["4M2R", "4M2V"]),
         ("계산 자원 제약 (GPU·Docker 없음)", ["GPU", "Docker"]),
         # 파일 값은 116.58일이다. 반올림한 117도, 그대로 쓴 116.58도 맞다.
@@ -762,7 +784,7 @@ def main():
     if n_fail == 0:
         print("원고가 모든 검사를 통과했다.")
     else:
-        print("그림·캡션·자료 줄·표 칸 수·번호·말투는 한 바퀴만 고친다.")
+        print("그림·캡션·파일 이름·표 칸 수·번호·말투는 한 바퀴만 고친다.")
     print("글의 양과 내용에 관한 실패는 고치지 말고 보고만 한다 "
           "(SKILL.md를 고쳐야 하는 일이고, 그것은 사람이 정한다).")
     return n_fail

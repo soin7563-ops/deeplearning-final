@@ -50,7 +50,7 @@ def fig_filter_calibration():
     ax.set_xlim(0, n * 1.5)
     ax.set_xticks(range(0, n + 1))
     ax.set_xlabel(f"승인된 CA2 억제제 {n}종 중 통과한 수")
-    ax.set_title("승인된 약을 떨어뜨리는 필터는 쓸 수 없다")
+    ax.set_title("구조 경보 필터별 승인약 통과 수")
     for b, v in zip(bars, vals):
         ax.text(v + 0.12, b.get_y() + b.get_height() / 2,
                 f"{v}/{n}" + ("" if v == n else "  ← 채택하지 않음"),
@@ -84,7 +84,7 @@ def fig_scale_agreement():
             ha="center", va="bottom")
     ax.set_xlim(0, 100)
     ax.set_xlabel("두 척도의 값이 1 log 이내로 일치한 비율 (%)")
-    ax.set_title("Ki와 IC50은 합치고 Kd는 뺀다")
+    ax.set_title("활성 측정 척도 쌍의 일치도")
     for b, r in zip(bars, d.itertuples()):
         inside = r.within_1_log_pct > 70
         ax.text(r.within_1_log_pct + (-1.5 if inside else 1.5),
@@ -148,7 +148,7 @@ def fig_activity_model():
     # 글자를 키운 뒤로 이 축 이름이 길어서 왼쪽 그림 제목까지 침범한다.
     ax.set_ylabel("평균 절대오차 (log, 작을수록 좋음)", fontsize=11)
     ax.set_ylim(0, max(vals) * 1.22)
-    ax.set_title("기준선, 그리고 자료 자체의 한계")
+    ax.set_title("기준선·모델·자료 한계의 오차")
     ax.annotate("맨 오른쪽은 모델이 아니라 자료의 한계다. 같은 분자를 Ki와 IC50로\n"
                 "쟀을 때의 평균 차이로, 목표값 자체가 이만큼 흔들린다.",
                 xy=(0, -0.34), xycoords="axes fraction", fontsize=10.5,
@@ -177,7 +177,7 @@ def fig_solubility():
                 ha="center", fontsize=12.8, color=F.INK)
     ax.set_ylabel("평균 절대오차 (log 단위)")
     ax.set_ylim(0, float(te.MAE.max()) * 1.25)
-    ax.set_title("용해도 모델: 더 복잡한 모델이 더 낫지는 않았다")
+    ax.set_title("용해도 모델별 시험 오차")
     F.tidy(ax)
     F.save(fig, "fig04_solubility_model.png")
     record("fig04_solubility_model.png",
@@ -208,7 +208,7 @@ def fig_admet_calibration():
     ax.set_xlim(0, n_drugs * 1.3)
     ax.set_xticks(range(0, n_drugs + 1))
     ax.set_xlabel(f"승인된 녹내장·CA2 약물 {n_drugs}종 중 탈락한 수")
-    ax.set_title("판정 기준을 승인약으로 보정했다")
+    ax.set_title("ADMET 판정 기준별 승인약 탈락 수")
     for b, v in zip(bars, vals):
         y = b.get_y() + b.get_height() / 2
         if v == 0:
@@ -307,7 +307,7 @@ def fig_enrichment():
     ax.set_xticks(list(x))
     ax.set_xticklabels([s.replace(" ", "\n", 1) for s in d["집합"]], fontsize=11.2)
     ax.set_ylabel("농축 배수 (로그 눈금)")
-    ax.set_title("학습에 쓰지 않은 활성 분자가 얼마나 위로 올라왔는가")
+    ax.set_title("학습에 쓰지 않은 활성 분자의 단계별 농축")
     for b, v, n in zip(bars, vals, d["그중 학습에 안 쓴 것"]):
         ax.text(b.get_x() + b.get_width() / 2, v * 1.15,
                 f"{v:.0f}배" if v >= 2 else f"{v:.2f}배",
@@ -358,7 +358,7 @@ def fig_model_comparison():
     ax.set_xticks(xx)
     ax.set_xticklabels(labels, fontsize=12.5)
     ax.set_ylim(0, max(lg + cp) * 1.45)
-    ax.set_title("성능은 사실상 같다")
+    ax.set_title("두 활성 모델의 시험 성능")
     ax.set_xlabel("MAE·RMSE는 작을수록, R²는 클수록 좋다", fontsize=11)
     ax.legend(loc="upper right", ncol=1, fontsize=10.9)
     F.tidy(ax)
@@ -379,7 +379,7 @@ def fig_model_comparison():
     ax.set_xlabel("LightGBM 예측")
     ax.set_ylabel("Chemprop 예측")
     rho = spearmanr(m.lgbm, m.chemprop).statistic
-    ax.set_title("예측은 대체로 같은 방향이다")
+    ax.set_title("두 모델의 예측값 비교")
     note = f"Spearman {rho:.3f}\n(시험 집합 n={len(m):,})"
     s4 = os.path.join(EXP, "stage4_all_rescored.csv")
     if os.path.exists(s4):
@@ -434,7 +434,7 @@ def fig_compute_budget():
     ax.set_xticklabels(lab, fontsize=10.9)
     ax.yaxis.set_major_formatter(FuncFormatter(plain))
     ax.set_ylabel("분자 하나당 코어·초 (로그 눈금)")
-    ax.set_title("분자당 비용과 처리량을 함께 고려한 단계 설계")
+    ax.set_title("단계별 분자 하나당 계산 비용")
     for xx, v in zip(x, b.per):
         ax.text(xx, v * 1.7, f"{v:,.3g}", ha="center", fontsize=11.2, color=F.INK)
     ax.set_ylim(b.per.min() / 5, b.per.max() * 60)
@@ -502,7 +502,7 @@ def fig_redocking():
     ax.set_yticks(y)
     ax.set_yticklabels(d["설정"], fontsize=11.6)
     ax.set_xlabel("원래 결정 구조 자세와의 차이 RMSD (Å, 작을수록 좋음)")
-    ax.set_title("브린졸아미드를 제자리에 다시 넣지 못했다")
+    ax.set_title("재도킹 설정별 RMSD")
     ax.set_xlim(0, float(d.rmsd.max()) * 1.35)
     for yy, v in zip(y, d.rmsd):
         ax.text(v + 0.06, yy, f"{v:.2f}", va="center", fontsize=11.6, color=F.INK)
@@ -527,7 +527,7 @@ def fig_redocking():
                     va="top", ha="left")
         ax.set_xlabel("Vina 점수 (kcal/mol, 낮을수록 좋음)")
         ax.set_ylabel("후보 수")
-        ax.set_title(f"점수로도 갈라내지 못한다 (n={len(ok):,})")
+        ax.set_title(f"후보의 Vina 점수 분포 (n={len(ok):,})")
         ax.annotate("승인약보다 좋은 점수를 거의 다 받아 버린다.\n"
                     "따라서 도킹 점수로 거르지 않고 기록만 한다.",
                     xy=(0, -0.30), xycoords="axes fraction", fontsize=10.9,
@@ -614,25 +614,27 @@ def fig_chemical_space():
             label=f"새로 만든 분자 (n={len(gen):,})", linewidth=0)
     ax.set_xlabel("예측 pChEMBL")
     ax.set_ylabel("분자 수")
-    ax.set_title("새로 만든 분자의 점수 분포")
+    # 두 패널이 나란히 서므로 제목이 길면 서로 닿는다. 누가 누구인지는
+    # 범례와 눈금이 말해 주므로, 제목은 무엇을 그렸는지만 짧게 적는다.
+    ax.set_title("예측 점수 분포")
     ax.legend(loc="upper right", fontsize=10.9)
     F.tidy(ax)
 
     ax = axes[1]
     new_scaf = len(set(gen.scaffold) - set(s4.scaffold))
     vals = [s4.scaffold.nunique(), gen.scaffold.nunique(), new_scaf]
-    names = ["ChEMBL 상위 후보", "새로 만든 분자", "그중 ChEMBL 후보에\n없던 새 골격"]
+    names = ["ChEMBL\n상위 후보", "새로 만든\n분자", "그중 ChEMBL에\n없던 새 골격"]
     colors = [F.SERIES[0], F.SERIES[1], F.SERIES[2]]
     xs = list(range(len(names)))
     bars = ax.bar(xs, vals, color=colors, width=0.5)
     for b, v in zip(bars, vals):
         ax.text(b.get_x() + b.get_width() / 2, v + max(vals) * 0.02, f"{v:,}",
                 ha="center", fontsize=12.8, color=F.INK)
-    ax.set_ylabel("서로 다른 골격 수")
     ax.set_ylim(0, max(vals) * 1.2)
     ax.set_xticks(xs)
     ax.set_xticklabels(names, fontsize=10.9)
-    ax.set_title("구조의 다양성")
+    # 축 이름을 따로 두면 숫자와 겹친다. 세는 대상을 제목이 밝힌다.
+    ax.set_title("서로 다른 골격 수")
     F.tidy(ax)
     F.save(fig, "fig13_chemical_space.png")
     record("fig13_chemical_space.png",
@@ -641,9 +643,96 @@ def fig_chemical_space():
             "experiment/chemical_space_comparison.csv"])
 
 
+# --- 그림 14. 표적 선정 ---------------------------------------------------------
+def fig_target_selection():
+    """녹내장 후보 5종 가운데 왜 CA2였는지.
+
+    연관도만 보면 ADRB2가 앞선다. 그래서 왼쪽에 연관도를 그대로 그리고,
+    오른쪽에 두 표적이 서로 앞서는 지점을 나란히 둔다. 어느 한쪽이 모든
+    항목에서 이기지 않는다는 것이 이 그림이 보여 줄 내용이다.
+    """
+    print("그림 14 · 표적 선정")
+    p = need("target_selection.csv")
+    if not p:
+        return
+    d = pd.read_csv(p[0])
+    cand = d[d.group == "녹내장"].sort_values("opentargets_assoc_score")
+    ctrl = d[d.group != "녹내장"]
+
+    fig, axes = plt.subplots(1, 2, figsize=(10.2, 3.5),
+                             gridspec_kw={"width_ratios": [1, 1.12]})
+
+    # 왼쪽: 녹내장 후보 5종의 연관도. 고른 것과 1위를 색으로 가른다.
+    ax = axes[0]
+    colors = [F.SERIES[0] if s == "CA2" else F.SERIES[1] if s == "ADRB2"
+              else "#c2c2c2" for s in cand.symbol]
+    bars = ax.barh(cand.symbol, cand.opentargets_assoc_score, color=colors,
+                   height=0.46)
+    v0 = float(cand.opentargets_assoc_score.min())
+    v1 = float(cand.opentargets_assoc_score.max())
+    # 축은 0에서 시작한다. 0.61부터 그리면 막대 길이의 비가 실제 값의 비와
+    # 달라져, 1.6%밖에 차이 나지 않는 ADRB2가 CA2의 세 배처럼 보인다.
+    # 다섯 종이 사실상 같다는 것이 이 그림이 보여 줄 내용이다.
+    hi = 1.0
+    ax.set_xlim(0, hi)
+    ax.set_xticks([0, 0.2, 0.4, 0.6, 0.8, 1.0])
+    ax.set_xlabel("Open Targets 녹내장 연관도 (0~1)")
+    ax.set_title("녹내장 후보 5종의 연관도")
+    # 값을 막대 안에 적으면 짧은 막대에서 넘치고, 밖에 적으면 옆 꼬리표와
+    # 부딪친다. 이름 아래로 내리면 둘 다 피한다.
+    ax.set_yticks(range(len(cand)))
+    ax.set_yticklabels([f"{r.symbol}\n{r.opentargets_assoc_score:.4f}"
+                        for r in cand.itertuples()], fontsize=11.6)
+    for b, v, s in zip(bars, cand.opentargets_assoc_score, cand.symbol):
+        tag = "← 고름" if s == "CA2" else "← 연관도 1위" if s == "ADRB2" else ""
+        if tag:
+            ax.text(v + hi * 0.025, b.get_y() + b.get_height() / 2, tag,
+                    va="center", ha="left", fontsize=11.2, color=F.INK)
+    note = f"다섯 종은 {v1 - v0:.4f} 안에 모여 있다. 연관도만으로는 고를 수 없다."
+    if len(ctrl):
+        note += f"\n{', '.join(ctrl.symbol)}은 수업 예시 대조군이라 연관도 값이 없어 뺐다."
+    ax.annotate(note, xy=(0, -0.40), xycoords="axes fraction", fontsize=10.5,
+                color=F.INK2)
+    F.tidy(ax, grid_axis="x")
+
+    # 오른쪽: 앞선 두 종만. 수를 세는 항목이라 한 로그 축에 함께 둔다.
+    ax = axes[1]
+    a = d[d.symbol == "CA2"].iloc[0]
+    b2 = d[d.symbol == "ADRB2"].iloc[0]
+    rows = [("활성 기록", "pchembl_activities"),
+            ("2.5 Å 이하\n결합 구조", "pdb_holo_le_2.5A"),
+            ("승인약", "approved_drugs_n")]
+    yy = np.arange(len(rows))
+    h = 0.34
+    av = [float(a[k]) for _, k in rows]
+    bv = [float(b2[k]) for _, k in rows]
+    ax.barh(yy + h / 2 + 0.01, av, height=h, color=F.SERIES[0], label="CA2")
+    ax.barh(yy - h / 2 - 0.01, bv, height=h, color=F.SERIES[1], label="ADRB2")
+    ax.set_xscale("log")
+    ax.set_xlim(1, max(av + bv) * 9)
+    ax.set_yticks(yy)
+    ax.set_yticklabels([n for n, _ in rows], fontsize=11.6)
+    ax.set_xlabel("개수 (로그 눈금)")
+    ax.set_title("CA2와 ADRB2의 지표 비교")
+    for i, (v1, v2) in enumerate(zip(av, bv)):
+        ax.text(v1 * 1.3, i + h / 2 + 0.01, f"{int(v1):,}", va="center",
+                fontsize=11.6, color=F.INK)
+        ax.text(v2 * 1.3, i - h / 2 - 0.01, f"{int(v2):,}", va="center",
+                fontsize=11.6, color=F.INK)
+    # 승인약 행의 막대가 짧아 오른쪽 위가 비어 있다. 범례를 거기 둔다.
+    ax.legend(loc="upper right", fontsize=11.2)
+    F.tidy(ax, grid_axis="x")
+
+    F.save(fig, "fig14_target_selection.png")
+    record("fig14_target_selection.png",
+           "녹내장 표적 후보 비교와 CA2 선정 근거",
+           ["experiment/target_selection.csv"])
+
+
 def main():
     print("=== 그림 생성 ===")
-    for fn in (fig_filter_calibration, fig_scale_agreement, fig_activity_model,
+    for fn in (fig_target_selection,
+               fig_filter_calibration, fig_scale_agreement, fig_activity_model,
                fig_solubility, fig_admet_calibration, fig_score_distribution,
                fig_funnel, fig_enrichment, fig_model_comparison,
                fig_compute_budget, fig_redocking, fig_final_structures,

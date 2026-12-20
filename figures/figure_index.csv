@@ -1,4 +1,5 @@
 ﻿file,title,sources
+fig14_target_selection.png,녹내장 표적 후보 비교와 CA2 선정 근거,experiment/target_selection.csv
 fig01_filter_calibration.png,구조 경보 필터 선정 근거. Brenk는 승인약을 탈락시켜 채택하지 않았다,experiment/filter_selection_positive_controls.csv
 fig02_scale_agreement.png,Ki·IC50·Kd 사이의 일치도. Kd는 합치지 않기로 한 근거,experiment/activity_scale_agreement.csv
 fig03_activity_model.png,활성 예측 모델의 골격 분할 성능과 기준선 비교,experiment/model_lgbm_test_pred.csv; experiment/model_lgbm_metrics.csv

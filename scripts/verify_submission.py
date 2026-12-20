@@ -256,6 +256,27 @@ def check_audit_items():
             check(g, "SKILL의 용해도 보정 종수가 파일과 일치", not wrong,
                   f"SKILL에 적힌 종수 {sorted(said)} / 실제 사용 {n_used}종·전체 {n_all}종"
                   + (f" -> 어긋남 {wrong}" if wrong else ""), fatal=True)
+
+    # SKILL 1절의 표적 비교 표는 손으로 적은 숫자다. 틀리면 보고서가 그대로
+    # 틀린다. target_selection.csv와 한 칸씩 맞춰 본다.
+    ts = csv("target_selection.csv")
+    if ts is not None and skill and "symbol" in ts.columns:
+        t = ts.set_index("symbol")
+        want = []
+        for sym in ("CA2", "ADRB2"):
+            if sym not in t.index:
+                continue
+            want.append(f"{float(t.at[sym, 'opentargets_assoc_score']):.4f}")
+            for key in ("pchembl_activities", "pdb_holo_le_2.5A",
+                        "approved_drugs_n"):
+                want.append(f"{int(t.at[sym, key]):,}")
+        miss = [v for v in want if v not in skill]
+        check(g, "SKILL 1절의 표적 수치가 파일과 일치", not miss,
+              f"파일에 있으나 SKILL에 없는 값: {miss}", fatal=True)
+
+        # 배수로 적지 않기로 했다. 1,255 ÷ 10 = 125.5라서 125배로도 126배로도
+        # 읽히고, 어느 쪽이든 반올림을 따지게 된다. 두 수를 나란히 적으면 된다.
+        # 위 "표적 수치" 검사가 그 두 수를 이미 대조한다.
         if pcol is not None:
             n_fail = int((~cal[pcol].astype(str).isin(["1", "True", "true"])).sum())
             # 떨어진 약이 있는데 SKILL이 "모두 통과"라고 적으면 거짓이 된다.
@@ -377,10 +398,15 @@ def check_submission():
         refs = re.findall(r"!\[\]\(([^)]+)\)", body)
         miss = [r for r in refs if not os.path.exists(os.path.join(HERE, r))]
         check(g, "보고서가 참조한 그림이 모두 실재", not miss, ", ".join(miss), fatal=True)
-        check(g, "보고서에 그림이 충분히 들어감", len(refs) >= 10,
+        check(g, "보고서에 그림이 충분히 들어감", len(refs) >= 12,
               f"{len(refs)}장")
         dup = [r for r in set(refs) if refs.count(r) > 1]
         check(g, "같은 그림을 두 번 넣지 않음", not dup, ", ".join(dup))
+        # 출처를 한 줄로 몰았으므로, 본문에 파일 이름이 남으면 안 된다.
+        csvs = [ln for ln in body.splitlines()
+                if ".csv" in ln and "experiment/" not in ln]
+        check(g, "보고서 본문에 파일 이름이 없음", not csvs,
+              f"{len(csvs)}군데")
 
     # 본문 11 pt
     if os.path.exists(dx):
