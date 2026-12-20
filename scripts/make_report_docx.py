@@ -43,6 +43,7 @@ MIN_SCALE = 0.62        # 원본 치수 대비 축척 하한. 축 글씨가 이 
 # 표·캡션은 본문이 아니다. 열이 많은 표는 11 pt에서 칸마다 줄바꿈이 생겨
 # 행 하나가 서너 줄로 불어난다. 한 단계 줄이면 그 줄바꿈이 사라진다.
 TABLE_PT = 9.5
+PAGE_CAP = 20         # 과제 요구사항: 최대 20장
 
 
 def set_font(run, size=BODY_PT, bold=False, color=None, italic=False):
@@ -56,6 +57,24 @@ def set_font(run, size=BODY_PT, bold=False, color=None, italic=False):
     run._element.rPr.rFonts.set(qn("w:eastAsia"), FONT)
 
 
+# **굵게** 와 `코드` 를 집어내는 식. 둘 다 마크다운 표기이므로 Word에서는
+# 표기 문자를 지우고 서식으로 바꿔야 한다. 그대로 두면 본문에 별표가 찍힌다.
+INLINE = re.compile(r"(\*\*.+?\*\*|`[^`]+`)")
+
+
+def add_runs(p, text, size=BODY_PT, bold=False, color=None):
+    """한 문단에 글을 넣되 **굵게**와 `코드` 표기를 서식으로 바꾼다."""
+    for part in INLINE.split(text):
+        if not part:
+            continue
+        if part.startswith("**") and part.endswith("**") and len(part) > 4:
+            set_font(p.add_run(part[2:-2]), size, True, color)
+        elif part.startswith("`") and part.endswith("`") and len(part) > 2:
+            set_font(p.add_run(part[1:-1]), size, bold, color)
+        else:
+            set_font(p.add_run(part), size, bold, color)
+
+
 def add_para(doc, text, size=BODY_PT, bold=False, color=None, align=None,
              space_after=6, style=None):
     p = doc.add_paragraph(style=style)
@@ -64,7 +83,7 @@ def add_para(doc, text, size=BODY_PT, bold=False, color=None, align=None,
     p.paragraph_format.space_after = Pt(space_after)
     p.paragraph_format.line_spacing = 1.35
     if text:
-        set_font(p.add_run(text), size, bold, color)
+        add_runs(p, text, size, bold, color)
     return p
 
 
@@ -103,16 +122,69 @@ def add_table(doc, rows):
     t.alignment = WD_TABLE_ALIGNMENT.CENTER
     for i, cell in enumerate(t.rows[0].cells):
         cell.text = ""
-        set_font(cell.paragraphs[0].add_run(header[i]), TABLE_PT, bold=True)
+        add_runs(cell.paragraphs[0], header[i], TABLE_PT, bold=True)
         tighten(cell)
     for r in body:
         cells = t.add_row().cells
         for i, v in enumerate(r[:len(header)]):
             cells[i].text = ""
-            set_font(cells[i].paragraphs[0].add_run(v), TABLE_PT)
+            add_runs(cells[i].paragraphs[0], v, TABLE_PT)
             tighten(cells[i])
     doc.add_paragraph().paragraph_format.space_after = Pt(2)
     return t
+
+
+def count_pages_via_powershell(path):
+    """pywin32가 없을 때 PowerShell로 같은 것을 물어본다.
+
+    쪽수를 재는 데 필요한 것은 Word이지 파이썬 꾸러미가 아니다. 계산 환경에
+    pywin32가 없다는 이유로 20쪽 상한 확인을 건너뛰지 않기 위한 우회로다.
+    """
+    if os.name != "nt":
+        return None
+    import subprocess
+    ps = (
+        "$w=New-Object -ComObject Word.Application; $w.Visible=$false; "
+        f"$d=$w.Documents.Open('{os.path.abspath(path)}',$false,$true); "
+        "$d.ComputeStatistics(2); $d.Close($false); $w.Quit()"
+    )
+    try:
+        out = subprocess.run(["powershell", "-NoProfile", "-NonInteractive",
+                              "-Command", ps],
+                             capture_output=True, text=True, timeout=180)
+        nums = [int(x) for x in re.findall(r"\d+", out.stdout)]
+        return nums[0] if nums else None
+    except Exception:
+        return None
+
+
+def count_pages(path):
+    """만들어진 문서가 몇 쪽인지 Word에게 물어본다.
+
+    20쪽 상한은 과제의 하드 조건인데, 글자 수로는 가늠이 되지 않는다. 사람이
+    문서를 열어 보지 않으면 조용히 넘어가므로 변환할 때마다 센다. Word가 없는
+    환경(교수님 PC가 아닐 수 있다)에서는 None을 돌려주고 멈추지 않는다.
+    """
+    try:
+        import win32com.client            # pywin32
+    except ImportError:
+        return count_pages_via_powershell(path)
+    word = None
+    try:
+        word = win32com.client.Dispatch("Word.Application")
+        word.Visible = False
+        d = word.Documents.Open(os.path.abspath(path), ReadOnly=True)
+        n = int(d.ComputeStatistics(2))   # 2 = wdStatisticPages
+        d.Close(False)
+        return n
+    except Exception:
+        return None
+    finally:
+        if word is not None:
+            try:
+                word.Quit()
+            except Exception:
+                pass
 
 
 def parse_table_block(lines, i):
@@ -156,16 +228,42 @@ def main():
         s.left_margin = s.right_margin = Cm(2.3)
 
     n_fig, n_tab, missing = 0, 0, []
+    # 마크다운에서 문단을 나누는 것은 줄바꿈이 아니라 빈 줄이다. 줄마다 문단을
+    # 만들면 한 문단이 네댓 개로 쪼개져 줄마다 여백이 붙고, 글이 들쭉날쭉해지며
+    # 쪽수가 늘어난다. 그래서 빈 줄이나 다른 종류의 줄을 만날 때까지 모았다가
+    # 한 문단으로 넣는다. 그림 캡션도 두 줄에 걸쳐 쓸 수 있게 같이 모은다.
+    buf, buf_kind = [], None
+
+    def flush():
+        if not buf:
+            return
+        text = " ".join(buf)
+        if buf_kind == "caption":
+            add_para(doc, text, size=TABLE_PT, bold=True,
+                     align=WD_ALIGN_PARAGRAPH.CENTER, space_after=2)
+        elif buf_kind == "bullet":
+            add_para(doc, text[2:].strip(), style="List Bullet", space_after=3)
+        elif buf_kind == "number":
+            add_para(doc, re.sub(r"^\d+\.\s", "", text), style="List Number",
+                     space_after=3)
+        else:
+            add_para(doc, text)
+        buf.clear()
+
     i = 0
     while i < len(lines):
         ln = lines[i]
         s = ln.strip()
 
         if not s:
+            flush()
+            buf_kind = None
             i += 1
             continue
 
         if s.startswith("|"):
+            flush()
+            buf_kind = None
             rows, i = parse_table_block(lines, i)
             if rows:
                 add_table(doc, rows)
@@ -174,6 +272,8 @@ def main():
 
         m = re.match(r"!\[.*?\]\((.+?)\)", s)
         if m:
+            flush()
+            buf_kind = None
             rel = m.group(1)
             path = rel if os.path.isabs(rel) else os.path.join(HERE, rel)
             if os.path.exists(path):
@@ -189,25 +289,38 @@ def main():
             continue
 
         if s.startswith("# "):
+            flush(); buf_kind = None
             add_para(doc, s[2:].strip(), size=18, bold=True, space_after=14)
         elif s.startswith("## "):
+            flush(); buf_kind = None
             add_para(doc, s[3:].strip(), size=13.5, bold=True, space_after=7)
         elif s.startswith("### "):
+            flush(); buf_kind = None
             add_para(doc, s[4:].strip(), size=11.5, bold=True, space_after=5)
         elif s.startswith(("- ", "* ")):
-            add_para(doc, s[2:].strip(), style="List Bullet", space_after=3)
+            # 항목이 여러 줄에 걸쳐 있으면 이어 붙인다. 끊어 버리면 두 줄에
+            # 걸친 **굵게** 표기가 닫히지 않아 별표가 그대로 찍힌다.
+            flush()
+            buf_kind = "bullet"
+            buf.append(s)
         elif re.match(r"^\d+\.\s", s):
-            add_para(doc, re.sub(r"^\d+\.\s", "", s), style="List Number",
-                     space_after=3)
+            flush()
+            buf_kind = "number"
+            buf.append(s)
         elif s.startswith(("자료:", "출처:")):
+            flush(); buf_kind = None
             add_para(doc, s, size=BODY_PT - 2, color=INK_SOFT,
                      align=WD_ALIGN_PARAGRAPH.CENTER, space_after=10)
         elif s.startswith(("그림 ", "표 ")):
-            add_para(doc, s, size=TABLE_PT, bold=True,
-                     align=WD_ALIGN_PARAGRAPH.CENTER, space_after=2)
+            flush()
+            buf_kind = "caption"
+            buf.append(s)
         else:
-            add_para(doc, s)
+            # 캡션이 이어지는 줄이면 캡션에, 아니면 본문 문단에 붙인다
+            buf.append(s)
         i += 1
+
+    flush()
 
     os.makedirs(os.path.dirname(a.output), exist_ok=True)
     doc.save(a.output)
@@ -218,6 +331,17 @@ def main():
         print(f"  !! 찾지 못한 그림 {len(missing)}개: {missing}")
         print("     figures/ 안의 실제 파일 이름과 맞는지 확인해야 한다.")
 
+    pages = count_pages(a.output)
+    if pages is None:
+        print(f"  쪽수: 재지 못했다 (Word가 없는 환경). 상한 {PAGE_CAP}쪽을 "
+              f"사람이 직접 확인해야 한다.")
+    elif pages > PAGE_CAP:
+        print(f"  !! {pages}쪽 — 상한 {PAGE_CAP}쪽을 넘었다. 글을 줄이거나 "
+              f"표를 글로 바꿔야 한다.")
+    else:
+        print(f"  쪽수: {pages} (상한 {PAGE_CAP})")
+    return 1 if (missing or (pages is not None and pages > PAGE_CAP)) else 0
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

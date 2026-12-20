@@ -1,0 +1,419 @@
+"""보고서 본문(report/final.md)이 쓸 만한지 기계적으로 검사한다.
+
+왜 따로 있나
+
+  `verify_submission.py`는 저장소의 계산 결과가 서로 맞는지를 본다. 이 파일은
+  **보고서 원고 자체**를 본다. 둘은 다른 것이 망가진다.
+
+  원고에서 망가지는 것은 대개 조용하다. 표의 칸 수가 한 칸 어긋나면 변환기가
+  경고 없이 칸을 버린다. 그림 캡션이 빠지면 뒤 그림의 번호가 밀려 본문의
+  "그림 7"이 다른 그림을 가리킨다. 스킬의 지시문이 본문에 섞여 들어가도
+  문법이 맞으니 아무도 멈추지 않는다. 전부 사람이 완성된 문서를 끝까지
+  넘겨봐야만 발견되는 종류다.
+
+  그래서 센다.
+
+검사 묶음
+
+  1. 구조      제목 하나, 절 번호와 제목이 스킬의 차례와 같은가
+  2. 변환      파이프 표의 칸 수가 맞는가 (변환기가 조용히 버리는 지점)
+  3. 그림      13장이 정해진 절에, 캡션과 자료 줄을 달고 있는가
+  4. 분량      표·문단·열 수가 상한 안인가
+  5. 말투      스킬의 지시문이 본문에 그대로 새어 나왔는가
+  6. 내용      반드시 말해야 할 한계와 결론이 들어 있는가
+
+사용법
+
+    python -I scripts/check_report.py
+    python -I scripts/check_report.py --input report/simulation.md
+
+종료 코드는 실패 건수다.
+"""
+import argparse
+import os
+import re
+import sys
+
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SKILL = os.path.join(HERE, "skill", "screening-report", "SKILL.md")
+
+# 분량 상한. 글자 수가 아니라 셀 수 있는 것으로 정해 둔다. 아래 값으로 실제
+# 변환해 Word에서 재 보니 15쪽이었다(상한 20쪽).
+MAX_TABLES = 10
+MAX_COLS = 7
+MAX_PARAS = 55
+
+RESULTS = []
+
+
+def check(group, name, ok, detail=""):
+    RESULTS.append({"묶음": group, "항목": name, "결과": ok, "설명": detail})
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except Exception:
+        return ""
+
+
+def cells(row):
+    """파이프 표 한 줄의 칸 수. 양끝 파이프는 테두리이므로 빼고 센다."""
+    return len(row.strip().strip("|").split("|"))
+
+
+def skill_outline():
+    """스킬의 차례 표에서 (절 번호 -> 제목)과 (절 번호 -> 그림들)을 읽는다.
+
+    보고서가 재현됐다는 것은 같은 문장이 나왔다는 뜻이 아니라 **같은 구성이
+    나왔다**는 뜻이다. 그래서 기대값을 여기 적어 두지 않고 스킬에서 읽는다.
+    스킬을 고치면 검사도 따라 바뀐다.
+    """
+    titles, figs = {}, {}
+    for ln in read(SKILL).splitlines():
+        m = re.match(r"^\|\s*(\d+)\s*\|\s*([^|]+?)\s*\|", ln)
+        if not m:
+            continue
+        n = int(m.group(1))
+        if n in titles:
+            continue
+        titles[n] = m.group(2).strip()
+        figs[n] = re.findall(r"(fig\d+_[A-Za-z0-9_]+\.png)", ln)
+    return titles, figs
+
+
+# ------------------------------------------------------------------ 1. 구조
+def check_structure(lines, body):
+    g = "1. 구조"
+
+    h1 = [i + 1 for i, ln in enumerate(lines) if ln.startswith("# ")]
+    check(g, "'# ' 제목이 정확히 한 줄", len(h1) == 1,
+          f"{len(h1)}개 ({h1}행) — 두 개면 Word 제목 서식이 두 번 찍힌다")
+
+    titles, _ = skill_outline()
+    got = {}
+    for ln in lines:
+        m = re.match(r"^##\s+(\d+)\.\s*(.+?)\s*$", ln)
+        if m:
+            got[int(m.group(1))] = m.group(2)
+
+    check(g, "절 개수가 스킬의 차례와 같음", len(got) == len(titles),
+          f"보고서 {len(got)}절 / 스킬 {len(titles)}절")
+
+    missing = sorted(set(titles) - set(got))
+    check(g, "빠진 절 없음", not missing, f"빠진 절 번호: {missing}")
+
+    wrong = [f"{n}절 '{got[n]}' != '{titles[n]}'"
+             for n in sorted(set(titles) & set(got)) if got[n] != titles[n]]
+    check(g, "절 제목이 스킬과 일치", not wrong, "; ".join(wrong[:3]))
+
+    order = [n for n in (int(re.match(r"^##\s+(\d+)\.", ln).group(1))
+                         for ln in lines if re.match(r"^##\s+(\d+)\.", ln))]
+    check(g, "절 번호가 차례대로", order == sorted(order), f"{order}")
+
+
+# ------------------------------------------------------------------ 2. 변환
+def check_tables(lines):
+    """파이프 표가 변환기에서 조용히 깨지지 않는지 본다.
+
+    변환기는 머리글의 칸 수만큼만 각 행을 읽는다. 행이 더 길면 뒤가 잘리고,
+    짧으면 빈 칸이 남는다. 둘 다 경고가 나오지 않으므로 여기서 잡는다.
+    """
+    g = "2. 변환"
+    faults, n_tab, widest, no_src = [], 0, 0, []
+
+    i = 0
+    while i < len(lines):
+        if not lines[i].strip().startswith("|"):
+            i += 1
+            continue
+        start = i
+        block = []
+        while i < len(lines) and lines[i].strip().startswith("|"):
+            block.append(lines[i])
+            i += 1
+        n_tab += 1
+
+        head = cells(block[0])
+        widest = max(widest, head)
+        if len(block) >= 2:
+            sep = block[1].strip()
+            if re.match(r"^\|[\s:|-]*\|?$", sep) and "-" in sep:
+                if cells(sep) != head:
+                    faults.append(f"{start+1}행: 머리글 {head}칸 / "
+                                  f"구분선 {cells(sep)}칸")
+            else:
+                faults.append(f"{start+1}행: 머리글 아래에 구분선이 없다")
+        for k, row in enumerate(block[2:], start=start + 3):
+            if cells(row) != head:
+                faults.append(f"{k}행: 머리글 {head}칸 / 본문 {cells(row)}칸")
+
+        nxt = [x.strip() for x in lines[i:i + 3] if x.strip()]
+        if not any(x.startswith(("자료:", "출처:")) for x in nxt):
+            no_src.append(start + 1)
+
+    check(g, "표의 칸 수가 모든 행에서 같음", not faults, "; ".join(faults[:4]))
+    check(g, f"표가 {MAX_TABLES}개 이하", n_tab <= MAX_TABLES, f"{n_tab}개")
+    check(g, f"표의 열이 {MAX_COLS}개 이하", widest <= MAX_COLS,
+          f"가장 넓은 표 {widest}열 — 칸마다 줄바꿈이 생겨 쪽수를 밀어낸다")
+    check(g, "모든 표 아래에 자료 줄", not no_src,
+          f"자료 줄이 없는 표: {no_src}행")
+    return n_tab
+
+
+# ------------------------------------------------------------------ 3. 그림
+def check_figures(lines):
+    g = "3. 그림"
+    _, want = skill_outline()
+
+    sec, seen, caps, no_src, bad_sec = 0, [], [], [], []
+    for i, ln in enumerate(lines):
+        m = re.match(r"^##\s+(\d+)\.", ln)
+        if m:
+            sec = int(m.group(1))
+        m = re.match(r"^!\[.*?\]\((.+?)\)\s*$", ln.strip())
+        if not m:
+            continue
+        rel = m.group(1)
+        seen.append(rel)
+        name = os.path.basename(rel)
+        if want and name not in want.get(sec, []):
+            owner = [k for k, v in want.items() if name in v]
+            bad_sec.append(f"{name}: {sec}절에 있으나 스킬은 "
+                           f"{owner[0] if owner else '어느 절에도'}절")
+        # 캡션은 그림 바로 다음의 빈 줄 아닌 줄이다
+        rest = [x.strip() for x in lines[i + 1:i + 6] if x.strip()]
+        cap = rest[0] if rest else ""
+        caps.append(cap)
+        if not any(x.startswith(("자료:", "출처:")) for x in rest[:4]):
+            no_src.append(name)
+
+    check(g, "그림이 13장", len(seen) == 13, f"{len(seen)}장")
+
+    miss = [r for r in seen if not os.path.exists(os.path.join(HERE, r))]
+    check(g, "그림 파일이 모두 실재", not miss, ", ".join(miss))
+
+    dup = sorted({r for r in seen if seen.count(r) > 1})
+    check(g, "같은 그림을 두 번 넣지 않음", not dup, ", ".join(dup))
+
+    check(g, "그림이 스킬이 정한 절에 있음", not bad_sec, "; ".join(bad_sec[:3]))
+
+    nums = [int(m.group(1)) for c in caps
+            if (m := re.match(r"^그림\s*(\d+)\.", c))]
+    check(g, "모든 그림에 '그림 N.' 캡션", len(nums) == len(seen),
+          f"캡션 {len(nums)}개 / 그림 {len(seen)}장 — "
+          "빠지면 뒤 그림의 번호가 밀린다")
+    check(g, "그림 번호가 1부터 차례대로", nums == list(range(1, len(nums) + 1)),
+          f"{nums}")
+
+    short = [f"그림 {n}" for n, c in zip(nums, caps) if len(c) < 20]
+    check(g, "캡션이 제목만으로 끝나지 않음", not short,
+          f"{', '.join(short)} — 무엇을 재서 무엇을 알 수 있는지 한 문장을 붙인다")
+
+    check(g, "모든 그림 아래에 자료 줄", not no_src, ", ".join(no_src))
+
+    want_all = sorted({f for v in want.values() for f in v})
+    got_all = sorted({os.path.basename(r) for r in seen})
+    check(g, "스킬이 지정한 그림을 전부 씀", want_all == got_all,
+          f"빠진 것: {sorted(set(want_all) - set(got_all))}")
+
+
+# ------------------------------------------------------------------ 4. 분량
+def check_volume(lines):
+    g = "4. 분량"
+    paras, inside = 0, False
+    for ln in lines:
+        s = ln.strip()
+        plain = bool(s) and not s.startswith(("#", "|", "!", "-", "*", ">",
+                                              "자료:", "출처:", "그림 ", "표 ",
+                                              "```")) and not re.match(r"^\d+\.\s", s)
+        if plain and not inside:
+            paras += 1
+        inside = plain
+    check(g, f"본문 문단이 {MAX_PARAS}개 이하", paras <= MAX_PARAS, f"{paras}개")
+
+    long = []
+    for i, ln in enumerate(lines, 1):
+        s = ln.strip()
+        if s.startswith(("#", "|", "!", "자료:")):
+            continue
+        if len(s) > 200:
+            long.append(i)
+    check(g, "한 줄이 지나치게 길지 않음", not long, f"{long[:5]}행")
+
+
+# ------------------------------------------------------------------ 5. 말투
+def check_voice(lines, body):
+    """스킬의 지시가 본문에 그대로 새어 나왔는지 본다.
+
+    어휘 겹침(n-gram)으로는 못 잡는다. 절 제목부터 스킬이 정해 주므로 겹치는
+    것이 당연하다. 그래서 **문장 단위로 똑같은 줄**만 본다. 스킬의 지시문이
+    통째로 옮겨졌을 때만 걸리므로 오탐이 없다.
+    """
+    g = "5. 말투"
+    skill = read(SKILL)
+
+    # 스킬에서 **지시문만** 추린다. 스킬에는 두 종류의 문장이 섞여 있다.
+    #   (가) 지시 — "~를 적는다", "~하지 않는다". 본문에 나오면 샌 것이다.
+    #   (나) 내용 — 확인된 사실과, 3절이 "반드시 쓰라"고 준 한계 문장.
+    #        이쪽은 본문에 그대로 나와도 된다. 오히려 나와야 한다.
+    # 둘을 가르는 것은 어휘가 아니라 문장이 끝나는 꼴이다.
+    MANDATED = "# 3. 반드시 쓸 한계 문장"
+    head, _, tail = skill.partition(MANDATED)
+    tail = tail.partition("\n# ")[2]          # 3절 본문은 통째로 뺀다
+    source = head + tail
+
+    ORDER = re.compile(
+        r"("
+        r"적는다|적어\s*둔다|쓴다|밝힌다|인용한다|따른다|읽는다|센다|붙인다|"
+        r"넣는다|보고한다|고친다|지어내지\s*않는다|빠뜨리지\s*않는다|"
+        r"쓰지\s*않는다|하지\s*않는다|만들지\s*않는다|넣지\s*않는다|"
+        r"해야\s*한다|하라|말아라"
+        r")\s*\.?$")
+
+    instr = set()
+    for ln in source.splitlines():
+        s = re.sub(r"[*`]", "", ln).strip().lstrip("-* ")
+        for sent in re.split(r"(?<=다\.)\s+", s):
+            sent = sent.strip()
+            # 20자. 짧게 잡으면 흔한 상투구가 걸리고, 길게 잡으면 "후보 ID를
+            # 본문에 줄줄이 나열하지 않는다."(24자) 같은 실제 지시를 놓친다.
+            if len(sent) >= 20 and ORDER.search(sent.rstrip(".") + "."):
+                instr.add(sent)
+
+    plain = re.sub(r"[*`]", "", body)
+    leaked = sorted(x for x in instr if x in plain)
+    check(g, "스킬의 지시문이 본문에 복사되지 않음", not leaked,
+          f"{len(leaked)}건: " + " / ".join(x[:40] for x in leaked[:2]))
+
+    # 영어 명령문. 보고서는 한국어이므로 영어 명령문이 있으면 지시가 샌 것이다.
+    # 제목·표·그림 줄을 먼저 걷어내야 한다. 섞어 두면 문장이 "## 11. 결론
+    # Report this ..."로 이어져 붙어, 문장 첫머리 검사가 헛돈다.
+    prose = [re.sub(r"[*`]", "", x).strip() for x in lines
+             if x.strip() and not x.strip().startswith(
+                 ("#", "|", ">", "!", "자료:", "출처:", "그림 ", "표 ", "```"))]
+    IMPER = (r"^(Report|Say|Write|Keep|Use|Treat|Delete|Cite|Put|Give|Make|"
+             r"Read|Avoid|Prefer|Choose|Do not|Never|Always|Remember)\b")
+    eng = [s for s in re.split(r"(?<=[.!?])\s+", " ".join(prose))
+           if re.match(IMPER, s)]
+    check(g, "영어 명령문이 남지 않음", not eng,
+          "; ".join(s[:50] for s in eng[:2]))
+
+    # 과장과 단정. 공지가 "문체가 자연스럽지 않으면 스킬을 고치라"고 했다.
+    BAN = ["놀랍게도", "매우 유망", "혁신적", "획기적", "압도적으로 우수",
+           "최고의", "완벽한", "확실한 치료", "치료제로 쓸 수 있"]
+    hit = [w for w in BAN if w in plain]
+    check(g, "과장 표현이 없음", not hit, ", ".join(hit))
+
+    # 도킹 점수를 실험값처럼 말하면 안 된다. 이 연구는 재도킹에 실패했다.
+    bad = []
+    for sent in re.split(r"(?<=다\.)\s+", plain.replace("\n", " ")):
+        if "도킹" in sent and re.search(r"결합\s*친화도|결합\s*자유\s*에너지", sent) \
+                and not re.search(r"아니|않|못", sent):
+            bad.append(sent.strip())
+    check(g, "도킹 점수를 결합친화도로 말하지 않음", not bad,
+          "; ".join(s[:60] for s in bad[:2]))
+
+    # 절대경로. 다음 컴퓨터에서는 틀린 경로가 된다.
+    abs_hit = re.findall(r"[A-Za-z]:\\\\?[\w\\/]+|/home/\w+|/Users/\w+", body)
+    check(g, "절대경로가 없음", not abs_hit, ", ".join(sorted(set(abs_hit))[:3]))
+
+
+# ------------------------------------------------------------------ 6. 내용
+def check_content(body):
+    """스킬이 "반드시 쓰라"고 한 것이 실제로 들어 있는지 본다.
+
+    문장이 아니라 **닻이 되는 수치와 낱말**로 센다. 문장은 다시 생성할 때마다
+    달라져도 되지만, 이 수치들이 빠지면 다른 보고서다.
+    """
+    g = "6. 내용"
+    plain = re.sub(r"[*`\s]", "", body)
+
+    NEED = [
+        ("표적 선정 근거 (ADRB2 연관도 우위)", ["ADRB2", "0.6284"]),
+        ("결정 구조 4M2R과 4M2V 제외 이유", ["4M2R", "4M2V"]),
+        ("계산 자원 제약 (GPU·Docker 없음)", ["GPU", "Docker"]),
+        ("전수 도킹 반사실 (117일)", ["117"]),
+        ("총 계산량 34.2 코어·시간", ["34.2"]),
+        ("GNINA를 쓰지 못한 사실", ["GNINA"]),
+        ("두 활성 모델 성능 (MAE 0.710 / 0.725)", ["0.710", "0.725"]),
+        ("용해도 하한 -3.880과 근거", ["3.880", "0.700"]),
+        ("Brenk 폐기 (승인약 7종 중 2종)", ["Brenk"]),
+        ("Kd 제외 (Ki와 55.8%)", ["55.8"]),
+        ("ADMET 기준 보정 (8종 중 7종 탈락)", ["ADMET"]),
+        ("농축 102배 (미학습 활성 기준)", ["102"]),
+        ("재도킹 실패 RMSD", ["RMSD", "3.26"]),
+        ("CA2가 아연 금속효소라는 점", ["아연"]),
+        ("최종 후보 30개와 1차 설폰아미드 24개", ["설폰아미드"]),
+        ("화학 공간 확장 (생성 979개, 새 골격 549)", ["979", "549"]),
+        ("REINVENT를 쓰지 못한 사실", ["REINVENT"]),
+        ("라타노프로스트 한계", ["라타노프로스트"]),
+        ("모두 예측값이라는 한계", ["예측값"]),
+        ("실패한 계산을 그대로 남겼다는 사실", ["시간초과", "실패", "상태"]),
+    ]
+    miss = []
+    for name, anchors in NEED:
+        if not any(a.replace(" ", "") in plain for a in anchors):
+            miss.append(name)
+    check(g, "반드시 쓸 내용이 모두 있음", not miss,
+          f"{len(miss)}건 빠짐: " + "; ".join(miss[:4]))
+
+    for name, anchors in NEED:
+        check(g, f"  · {name}",
+              any(a.replace(" ", "") in plain for a in anchors),
+              f"닻: {', '.join(anchors)}")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--input", default=os.path.join(HERE, "report", "final.md"))
+    a = ap.parse_args()
+
+    if not os.path.exists(a.input):
+        print(f"원고가 없다: {a.input}")
+        print("보고서를 먼저 써야 한다. skill/screening-report/SKILL.md를 읽어라.")
+        return 1
+
+    body = read(a.input)
+    lines = body.splitlines()
+
+    check_structure(lines, body)
+    check_tables(lines)
+    check_figures(lines)
+    check_volume(lines)
+    check_voice(lines, body)
+    check_content(body)
+
+    width = max(len(r["항목"]) for r in RESULTS) + 2
+    group, n_fail = None, 0
+    for r in RESULTS:
+        if r["묶음"] != group:
+            group = r["묶음"]
+            print(f"\n{group}")
+            print("-" * (width + 24))
+        ok = r["결과"]
+        n_fail += 0 if ok else 1
+        line = f"  {r['항목']:<{width}} {'통과' if ok else '실패'}"
+        if r["설명"] and not ok:
+            line += f"   <- {r['설명']}"
+        print(line)
+
+    print()
+    print("=" * (width + 24))
+    print(f"{os.path.relpath(a.input, HERE)} · 전체 {len(RESULTS)}건 · "
+          f"통과 {len(RESULTS) - n_fail} · 실패 {n_fail}")
+    if n_fail == 0:
+        print("원고가 모든 검사를 통과했다.")
+    else:
+        print("실패한 항목은 원고가 아니라 SKILL.md를 고쳐서 다시 생성한다.")
+    return n_fail
+
+
+if __name__ == "__main__":
+    sys.exit(main())

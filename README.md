@@ -86,6 +86,7 @@ ChEMBL 37 배포 파일 `chembl_37_chemreps.txt.gz`의 실제 행 수를 사용�
 ## 폴더 구성
 
 ```
+AGENTS.md     보고서를 쓰러 온 에이전트가 가장 먼저 읽는 안내. 스킬로 가는 입구
 experiment/   계산 결과 전부. 단계별 개수, 모델 성능, 판정 근거, 실패 기록
 figures/      보고서용 그림 13장과 목록(figure_index.csv)
 skill/        Solar가 읽고 보고서를 쓰는 SKILL.md
@@ -95,6 +96,13 @@ models/       학습한 모델 파일
 structures/   PDB 구조와 도킹 입력
 data/         내려받은 원자료 (용량이 커 저장소에서 제외)
 ```
+
+검사 스크립트는 둘이고, 서로 다른 것을 본다.
+
+| 스크립트 | 보는 것 |
+|---|---|
+| `scripts/verify_submission.py` | 저장소 전체. 깔때기 수치, 근거 파일, 제출 요건, 비밀 유출 (46건) |
+| `scripts/check_report.py` | 보고서 원고. 절 구성, 표 칸 수, 그림 번호, 말투, 필수 내용 (46건) |
 
 ## 설계 원칙: 비용과 처리량의 곱
 
@@ -232,17 +240,32 @@ OpenCode에서 Solar에 인증한 뒤(`/login` 또는 `/connect`; **API 키를 �
 출력에 남기지 않는다**), 저장소 루트에서 실행한다.
 
 ```powershell
-opencode run --model upstage/solar-pro4 "skill/screening-report/SKILL.md를 읽고 그 지시대로 보고서를 작성해라."
+opencode run --model <게이트웨이>/solar-pro4 "스킬 사용해서 보고서 작성해줘"
 ```
 
-스킬이 시키는 순서는 두 단계다.
+`<게이트웨이>`는 환경마다 다르다(개인 Upstage 키는 `upstage`, 학교 크레딧은
+`factchat`). 스킬이 고정하는 것은 **모델 `solar-pro4`와 `reasoning_effort: high`**
+두 가지뿐이다. 쓰는 항목의 `body.reasoning_effort`가 `high`인지 설정에서 확인한다.
+
+짧게 시켜도 되는 이유는 루트의 `AGENTS.md` 때문이다. Codex 계열은 이 파일을 묻지
+않고 읽으며, 거기에 스킬 경로와 실행할 스크립트가 적혀 있다.
+
+스킬이 시키는 순서는 세 단계다.
 
 1. Solar가 `report/final.md`에 본문을 쓴다. 쓸 수 있는 표기는 스킬이 정해 둔
    것으로 제한된다.
-2. `python -I scripts/make_report_docx.py`를 실행해 `report/final.docx`를 만든다.
+2. `python -I scripts/make_report_docx.py` — `report/final.docx`를 만들고
+   **Word에게 쪽수를 물어 출력한다.** 20쪽 상한을 사람이 잊어도 여기서 걸린다.
+3. `python -I scripts/check_report.py` — 원고가 성한지 46가지를 검사한다.
 
 글자 크기(본문 11 pt)와 그림 배치는 모델이 아니라 이 스크립트가 정한다. 그래서
 다시 생성해도 형식이 흔들리지 않는다.
+
+3번이 따로 있는 이유는 **원고가 조용히 깨지기 때문이다.** 표의 칸 수가 한 칸
+어긋나면 변환기가 경고 없이 칸을 버리고, 그림 캡션이 빠지면 뒤 그림의 번호가
+밀려 본문의 "그림 7"이 다른 그림을 가리킨다. 둘 다 완성된 문서를 끝까지 넘겨봐야
+보인다. 이 검사기가 눈이 멀지 않았는지는 깨끗한 원고에 결함 21종을 심어
+확인했다(21종 모두 잡았고, 깨끗한 원고에서 오탐 0건).
 
 `opencode.json`에 `skills.paths: ["./skill"]`을 넣으면 스킬로 바로 부를 수 있다.
 

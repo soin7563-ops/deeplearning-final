@@ -328,6 +328,30 @@ def check_submission():
     for d in ("experiment", "skill", "report"):
         check(g, f"{d}/ 폴더 존재", os.path.isdir(os.path.join(HERE, d)), fatal=True)
 
+    # 교수님은 "스킬 써서 보고서 써 줘" 한 줄을 보낸다. 스킬은 두 단계 안에
+    # 있어서 모델이 못 찾을 수 있다. AGENTS.md는 Codex 계열이 묻지 않아도 읽는
+    # 파일이므로, 여기에 길을 적어 두어야 재현이 시작된다.
+    agents = os.path.join(HERE, "AGENTS.md")
+    at = read_text(agents)
+    check(g, "AGENTS.md 존재", bool(at), "에이전트가 스킬을 찾는 입구다", fatal=True)
+    check(g, "AGENTS.md가 스킬 경로를 가리킴",
+          "skill/screening-report/SKILL.md" in at,
+          "경로가 없으면 모델이 스킬을 찾지 못한다", fatal=True)
+    # 문지기 문단. 이것이 없으면 "ok" 한 마디에도 모델이 보고서를 끝까지 쓴다.
+    flat = re.sub(r"[\s*`]+", "", at)      # 줄바꿈과 꾸밈을 지우고 본다
+    check(g, "AGENTS.md에 문지기 문단",
+          "일을설명한것이일을시킨것은아니다" in flat,
+          "크레딧이 드는 일이므로 요청받았을 때만 시작해야 한다")
+    check(g, "보고서 검사 스크립트 존재",
+          os.path.exists(os.path.join(HERE, "scripts", "check_report.py")),
+          "원고가 변환에서 조용히 깨지는 것을 잡는다", fatal=True)
+
+    # 절대경로는 한 대의 컴퓨터에서만 맞는다. 재현이 거기서 끊긴다.
+    ap = re.compile(r"[A-Za-z]:\\\\?[\w\\/]+|/home/\w+|/Users/\w+")
+    for label, path in (("SKILL.md", SKILL), ("AGENTS.md", agents)):
+        hit = sorted(set(ap.findall(read_text(path))))
+        check(g, f"{label}에 절대경로 없음", not hit, ", ".join(hit[:3]), fatal=True)
+
     md = os.path.join(REP, "final.md")
     dx = os.path.join(REP, "final.docx")
     check(g, "report/final.md 존재", os.path.exists(md))
