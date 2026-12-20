@@ -47,6 +47,14 @@ SKILL = os.path.join(HERE, "skill", "screening-report", "SKILL.md")
 MAX_TABLES = 10
 MAX_COLS = 7
 MAX_PARAS = 55
+PAGE_CAP = 20          # 과제 요구사항: 최대 20장
+
+sys.path.insert(0, os.path.join(HERE, "scripts"))
+try:
+    from make_report_docx import count_pages      # Word에게 쪽수를 묻는다
+except Exception:                                  # 변환기를 못 읽어도 멈추지 않는다
+    def count_pages(_):
+        return None
 
 RESULTS = []
 
@@ -225,7 +233,7 @@ def check_figures(lines):
 
 
 # ------------------------------------------------------------------ 4. 분량
-def check_volume(lines):
+def check_volume(lines, a_input):
     g = "4. 분량"
     paras, inside = 0, False
     for ln in lines:
@@ -236,16 +244,23 @@ def check_volume(lines):
         if plain and not inside:
             paras += 1
         inside = plain
-    check(g, f"본문 문단이 {MAX_PARAS}개 이하", paras <= MAX_PARAS, f"{paras}개")
-
-    long = []
-    for i, ln in enumerate(lines, 1):
-        s = ln.strip()
-        if s.startswith(("#", "|", "!", "자료:")):
-            continue
-        if len(s) > 200:
-            long.append(i)
-    check(g, "한 줄이 지나치게 길지 않음", not long, f"{long[:5]}행")
+    # 분량의 진짜 조건은 쪽수다. 문단 수는 그것을 가늠하는 대용품일 뿐이므로,
+    # 문서가 이미 만들어져 있으면 **문단을 세지 말고 쪽수를 직접 잰다.**
+    # 대용품으로 판정하면, 쪽수가 상한 안인데도 글을 더 줄이라고 요구하게 된다.
+    # 그 요구를 모델이 받으면 고치고 또 고치며 비용만 든다.
+    docx = os.path.join(HERE, "report",
+                        os.path.basename(a_input).replace(".md", ".docx"))
+    pages = count_pages(docx) if os.path.exists(docx) else None
+    if pages is None:
+        check(g, f"본문 문단이 {MAX_PARAS}개 이하 (쪽수를 못 잴 때의 대용 기준)",
+              paras <= MAX_PARAS,
+              f"{paras}개. 문서를 만들어 쪽수를 재면 이 검사는 쪽수로 바뀐다")
+    else:
+        check(g, f"쪽수가 {PAGE_CAP}쪽 이하", pages <= PAGE_CAP,
+              f"{pages}쪽")
+        if pages > PAGE_CAP - 3:
+            print(f"  (참고: {pages}쪽. 상한 {PAGE_CAP}쪽에 가깝다. 본문 문단 "
+                  f"{paras}개. 동점 시 짧은 쪽에 가산점이 있으나 요건은 충족한다.)")
 
 
 # ------------------------------------------------------------------ 5. 말투
@@ -370,6 +385,138 @@ def check_content(body):
               f"닻: {', '.join(anchors)}")
 
 
+# ------------------------------------------------------------ 7. 파일 대조
+def check_against_files(lines, body):
+    """본문이 말하는 것과 계산 파일이 실제로 맞는지 본다.
+
+    앞의 검사들은 "셀 수 있는 것"을 센다. 그것만으로는 본문이 표와 다른 분자를
+    말하거나, 범위를 잘못 옮겨 적거나, 같은 문단을 두 번 싣는 것을 잡지 못한다.
+    전부 완성된 문서를 사람이 끝까지 읽어야만 보이는 종류이고, 실제로 그렇게
+    해서 찾아낸 것들이다. 그래서 센다.
+    """
+    g = "7. 파일 대조"
+    plain = re.sub(r"[*`]", "", body)
+
+    # (가) 같은 문단을 두 번 싣지 않는다. 고쳐 쓰기를 되풀이하면 잘 생긴다.
+    paras, buf = [], []
+    for ln in lines:
+        s = ln.strip()
+        if not s or s.startswith(("#", "|", "!", "자료:", "출처:", "그림 ", "표 ")):
+            if buf:
+                paras.append(" ".join(buf))
+                buf = []
+            continue
+        buf.append(s)
+    if buf:
+        paras.append(" ".join(buf))
+    seen, dup = set(), []
+    for p in paras:
+        key = re.sub(r"\s+", "", p)[:60]
+        if len(key) >= 40 and key in seen:
+            dup.append(p[:45])
+        seen.add(key)
+    check(g, "같은 문단을 두 번 싣지 않음", not dup,
+          f"{len(dup)}건: " + " / ".join(dup[:2]))
+
+    # (나) 최종 후보의 물성 범위가 파일과 같은가. 옮겨 적다 틀리기 쉽다.
+    fc = os.path.join(HERE, "experiment", "final_candidates.csv")
+    if os.path.exists(fc):
+        import csv as _csv
+        # 일부 CSV에 BOM이 들어 있다. utf-8로 읽으면 첫 열 이름 앞에 보이지
+        # 않는 글자가 붙어 열을 못 찾는다.
+        with open(fc, encoding="utf-8-sig") as f:
+            rows = list(_csv.DictReader(f))
+        wrong = []
+        for col in ("MW", "cLogP", "TPSA", "예측 logS"):
+            vals = [float(r[col]) for r in rows
+                    if r.get(col, "").strip() not in ("", "nan")]
+            if not vals:
+                continue
+            for v in (min(vals), max(vals)):
+                # 본문 어딘가에 그 값이 있어야 한다. 소수 자릿수는 줄여도 된다.
+                # 본문이 반올림해서 쓰는 것은 괜찮다("분자량 251~423"). 다만
+                # 그냥 부분 문자열로 찾으면 "47"이 다른 숫자 속에 걸려 헛통과
+                # 한다. 그래서 **숫자 경계**를 보고 찾는다.
+                forms = {f"{v:.1f}", f"{v:.2f}", f"{v:.3f}",
+                         f"{v:.1f}".rstrip("0").rstrip("."), str(round(v))}
+                forms |= {x.replace("-", "−") for x in forms}
+                found = any(
+                    re.search(r"(?<![\d.,])" + re.escape(x) + r"(?![\d])", plain)
+                    for x in forms)
+                if not found:
+                    wrong.append(f"{col} {v}")
+        check(g, "최종 후보 물성 범위가 파일과 일치", not wrong,
+              "본문에서 찾지 못한 값: " + ", ".join(wrong[:4]))
+
+    # (다) 본문이 꺼낸 화합물 번호가 실제 후보인가. 다른 분자를 끌어오면 안 된다.
+    nv = os.path.join(HERE, "experiment", "final_candidates_novelty.csv")
+    if os.path.exists(nv):
+        import csv as _csv
+        with open(nv, encoding="utf-8-sig") as f:
+            rows = list(_csv.DictReader(f))
+        measured = {r["chembl_id"] for r in rows
+                    if r.get("실측 pChEMBL", "").strip() not in ("", "nan")}
+        cited = set(re.findall(r"CHEMBL\d+", plain))
+        known = {r["chembl_id"] for r in rows}
+        outside = sorted(cited - known)
+        check(g, "본문의 화합물 번호가 모두 최종 후보", not outside,
+              ", ".join(outside))
+        # 활성 기록이 있는 분자를 말하는 대목에 기록 없는 분자를 섞지 않는다
+        for s in re.split(r"(?<=다\.)\s+", plain.replace("\n", " ")):
+            if "학습 골격" not in s and "골격은 학습에" not in s:
+                continue
+            ids = set(re.findall(r"CHEMBL\d+", s))
+            bad = sorted(ids - measured)
+            check(g, "골격 서술이 실측값 있는 분자만 다룸", not bad,
+                  f"실측값이 없는 분자를 끌어왔다: {', '.join(bad)}")
+            break
+
+        # 각 분자의 '학습 골격 포함' 값을 본문이 뒤집어 말하지 않았는가
+        flag = {r["chembl_id"]: str(r.get("학습 골격 포함", "")).strip()
+                for r in rows}
+        flipped = []
+        for s in re.split(r"(?<=다\.)\s+", plain.replace("\n", " ")):
+            for cid in re.findall(r"CHEMBL\d+", s):
+                if cid not in flag:
+                    continue
+                said_in = "골격은 학습에 있" in s or "골격이 학습에 있" in s
+                said_out = "골격도 학습에 없" in s or "골격이 학습에 없" in s
+                if said_in and flag[cid] == "0":
+                    flipped.append(f"{cid}(파일 0=없음)")
+                if said_out and flag[cid] == "1":
+                    flipped.append(f"{cid}(파일 1=있음)")
+        check(g, "'학습 골격 포함'을 뒤집어 말하지 않음", not flipped,
+              ", ".join(sorted(set(flipped))[:4]))
+
+    # (라) ChEMBL 전체 화합물 수를 '표적 관련 분자 수'로 바꿔 말하면 안 된다.
+    bad = []
+    for s in re.split(r"(?<=다\.)\s+", plain.replace("\n", " ")):
+        if "2,897,819" in s and re.search(r"CA2\s*(관련|에 대한)\s*(분자|화합물)", s):
+            bad.append(s.strip()[:70])
+    check(g, "ChEMBL 전체 수를 CA2 관련 분자 수로 쓰지 않음", not bad,
+          "; ".join(bad[:2]))
+
+    # (마) 표적 비교표에 수업 예시 대조군을 녹내장 후보로 섞지 않는다.
+    ts = os.path.join(HERE, "experiment", "target_selection.csv")
+    if os.path.exists(ts):
+        import csv as _csv
+        with open(ts, encoding="utf-8-sig") as f:
+            rows = list(_csv.DictReader(f))
+        ctrl = [r["symbol"] for r in rows
+                if "대조" in str(r.get("group", ""))]
+        n_disease = len(rows) - len(ctrl)
+        said_n = re.search(r"단백질\s*(\d+)\s*종", plain)
+        ok = (not said_n) or int(said_n.group(1)) == n_disease
+        check(g, "표적 후보 종수가 질환 후보 수와 일치", ok,
+              f"본문 {said_n.group(1) if said_n else '?'}종 / "
+              f"녹내장 후보 {n_disease}종 (대조군 {', '.join(ctrl)} 제외)")
+        mixed = [c for c in ctrl
+                 if re.search(rf"^\|\s*{c}\s*\|", plain, re.M)]
+        check(g, "대조군을 표에 섞지 않음 (섞었다면 대조로 밝힘)",
+              (not mixed) or ("대조" in plain),
+              f"{', '.join(mixed)}이 표에 있는데 대조군이라는 설명이 없다")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--input", default=os.path.join(HERE, "report", "final.md"))
@@ -386,9 +533,10 @@ def main():
     check_structure(lines, body)
     check_tables(lines)
     check_figures(lines)
-    check_volume(lines)
+    check_volume(lines, a.input)
     check_voice(lines, body)
     check_content(body)
+    check_against_files(lines, body)
 
     width = max(len(r["항목"]) for r in RESULTS) + 2
     group, n_fail = None, 0
