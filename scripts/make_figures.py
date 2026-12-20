@@ -54,11 +54,11 @@ def fig_filter_calibration():
     for b, v in zip(bars, vals):
         ax.text(v + 0.12, b.get_y() + b.get_height() / 2,
                 f"{v}/{n}" + ("" if v == n else "  ← 채택하지 않음"),
-                va="center", fontsize=9.5, color=F.INK)
+                va="center", fontsize=12.1, color=F.INK)
     dropped = d.loc[d.brenk_pass == 0, ["drug", "brenk_rule"]]
     note = " · ".join(f"{r.drug} ({r.brenk_rule[:26]})" for r in dropped.itertuples())
     ax.annotate("Brenk 탈락: " + note, xy=(0, -0.50), xycoords="axes fraction",
-                fontsize=8.5, color=F.INK2)
+                fontsize=10.9, color=F.INK2)
     F.tidy(ax, grid_axis="x")
     F.save(fig, "fig01_filter_calibration.png")
     record("fig01_filter_calibration.png",
@@ -80,7 +80,7 @@ def fig_scale_agreement():
             for r in d.itertuples()]
     bars = ax.barh(ylab, d.within_1_log_pct, color=colors, height=0.34)
     ax.axvline(80, color=F.INK2, linewidth=1.0, linestyle="--")
-    ax.text(80, len(d) - 0.42, "병합 기준 80%", fontsize=8.5, color=F.INK2,
+    ax.text(80, len(d) - 0.42, "병합 기준 80%", fontsize=10.9, color=F.INK2,
             ha="center", va="bottom")
     ax.set_xlim(0, 100)
     ax.set_xlabel("두 척도의 값이 1 log 이내로 일치한 비율 (%)")
@@ -89,7 +89,7 @@ def fig_scale_agreement():
         inside = r.within_1_log_pct > 70
         ax.text(r.within_1_log_pct + (-1.5 if inside else 1.5),
                 b.get_y() + b.get_height() / 2, f"{r.within_1_log_pct:.0f}%",
-                va="center", ha="right" if inside else "left", fontsize=9.5,
+                va="center", ha="right" if inside else "left", fontsize=12.1,
                 color="#ffffff" if inside else F.INK)
     F.tidy(ax, grid_axis="x")
     F.save(fig, "fig02_scale_agreement.png")
@@ -123,7 +123,7 @@ def fig_activity_model():
     ax.set_ylabel("예측 pChEMBL")
     ax.set_title(f"처음 보는 골격에서의 예측 (n={int(t.n):,})")
     ax.text(0.03, 0.97, f"MAE {t.MAE}\nR² {t.R2}\nSpearman {t.Spearman}",
-            transform=ax.transAxes, va="top", fontsize=9.5, color=F.INK)
+            transform=ax.transAxes, va="top", fontsize=12.1, color=F.INK)
     F.tidy(ax, grid_axis="both")
     ax.grid(True, color=F.GRID, linewidth=0.8)
 
@@ -144,13 +144,14 @@ def fig_activity_model():
     bars = ax.bar(names, vals, color=colors, width=0.5)
     for b, v in zip(bars, vals):
         ax.text(b.get_x() + b.get_width() / 2, v + 0.025, f"{v:.3f}",
-                ha="center", fontsize=10, color=F.INK)
-    ax.set_ylabel("평균 절대오차 (log 단위, 작을수록 좋음)")
+                ha="center", fontsize=12.8, color=F.INK)
+    # 글자를 키운 뒤로 이 축 이름이 길어서 왼쪽 그림 제목까지 침범한다.
+    ax.set_ylabel("평균 절대오차 (log, 작을수록 좋음)", fontsize=11)
     ax.set_ylim(0, max(vals) * 1.22)
     ax.set_title("기준선, 그리고 자료 자체의 한계")
     ax.annotate("맨 오른쪽은 모델이 아니라 자료의 한계다. 같은 분자를 Ki와 IC50로\n"
                 "쟀을 때의 평균 차이로, 목표값 자체가 이만큼 흔들린다.",
-                xy=(0, -0.34), xycoords="axes fraction", fontsize=8.2,
+                xy=(0, -0.34), xycoords="axes fraction", fontsize=10.5,
                 color=F.INK2)
     F.tidy(ax)
     F.save(fig, "fig03_activity_model.png")
@@ -173,7 +174,7 @@ def fig_solubility():
     bars = ax.bar(names, te.MAE, color=colors, width=0.48)
     for b, v in zip(bars, te.MAE):
         ax.text(b.get_x() + b.get_width() / 2, v + 0.03, f"{v:.3f}",
-                ha="center", fontsize=10, color=F.INK)
+                ha="center", fontsize=12.8, color=F.INK)
     ax.set_ylabel("평균 절대오차 (log 단위)")
     ax.set_ylim(0, float(te.MAE.max()) * 1.25)
     ax.set_title("용해도 모델: 더 복잡한 모델이 더 낫지는 않았다")
@@ -214,7 +215,7 @@ def fig_admet_calibration():
             ax.plot([0], [y], marker="|", color=F.STATUS["good"],
                     markersize=12, markeredgewidth=2.5)
         ax.text(v + 0.18, y, f"{v}종" + ("  (모두 통과)" if v == 0 else ""),
-                va="center", fontsize=10, color=F.INK)
+                va="center", fontsize=12.8, color=F.INK)
     F.tidy(ax, grid_axis="x")
     F.save(fig, "fig05_admet_calibration.png")
     record("fig05_admet_calibration.png",
@@ -244,7 +245,7 @@ def fig_score_distribution():
     if cut is not None:
         ax.axvline(cut, color=F.INK, linewidth=1.2)
         ax.text(cut + 0.08, h.n.max() * 0.92, f"상위 선택 기준 {cut:.2f}",
-                fontsize=9, color=F.INK)
+                fontsize=11.6, color=F.INK)
     nz = h[h.n > 0]
     ax.set_xlim(float(nz.bin_low.min()) - 0.2, float(nz.bin_high.max()) + 0.2)
     ax.set_xlabel("예측 pChEMBL (오른쪽일수록 강한 결합 예측)")
@@ -280,7 +281,7 @@ def fig_funnel():
     ax.set_xlabel("남은 분자 수 (로그 눈금)")
     ax.set_title("단계별로 남은 후보 수")
     for yy, (n, why) in zip(y, zip(d.n, d["무엇을 걸렀는지"])):
-        ax.text(n * 1.25, yy, f"{n:,}", va="center", fontsize=9.5, color=F.INK)
+        ax.text(n * 1.25, yy, f"{n:,}", va="center", fontsize=12.1, color=F.INK)
     ax.set_xlim(float(d.n.min()) / 4, float(d.n.max()) * 12)
     F.tidy(ax, grid_axis="x")
     F.save(fig, "fig07_funnel.png")
@@ -304,17 +305,17 @@ def fig_enrichment():
     bars = ax.bar(list(x), vals, color=colors, width=0.55)
     ax.set_yscale("log")
     ax.set_xticks(list(x))
-    ax.set_xticklabels([s.replace(" ", "\n", 1) for s in d["집합"]], fontsize=8.8)
+    ax.set_xticklabels([s.replace(" ", "\n", 1) for s in d["집합"]], fontsize=11.2)
     ax.set_ylabel("농축 배수 (로그 눈금)")
     ax.set_title("학습에 쓰지 않은 활성 분자가 얼마나 위로 올라왔는가")
     for b, v, n in zip(bars, vals, d["그중 학습에 안 쓴 것"]):
         ax.text(b.get_x() + b.get_width() / 2, v * 1.15,
                 f"{v:.0f}배" if v >= 2 else f"{v:.2f}배",
-                ha="center", fontsize=9.5, color=F.INK)
+                ha="center", fontsize=12.1, color=F.INK)
     ax.set_ylim(0.5, float(vals.max()) * 3.5)
     ax.annotate("물리화학 필터만으로는 농축이 생기지 않는다. "
                 "농축은 모델 단계에서 만들어진다.",
-                xy=(0, -0.30), xycoords="axes fraction", fontsize=8.5,
+                xy=(0, -0.30), xycoords="axes fraction", fontsize=10.9,
                 color=F.INK2)
     F.tidy(ax)
     F.save(fig, "fig08_enrichment.png")
@@ -338,7 +339,9 @@ def fig_model_comparison():
     fig, axes = plt.subplots(1, 2, figsize=(9.4, 3.8),
                              gridspec_kw={"width_ratios": [1, 1.05]})
     ax = axes[0]
-    labels = ["MAE\n(작을수록 좋음)", "RMSE\n(작을수록 좋음)", "R²\n(클수록 좋음)"]
+    # 눈금 이름에 설명을 붙이면 글자가 커졌을 때 옆 이름과 닿는다.
+    # 이름은 짧게 두고 좋고 나쁨의 방향은 아래 한 줄로 적는다.
+    labels = ["MAE", "RMSE", "R²"]
     lg = [float(tl.MAE), float(tl.RMSE), float(tl.R2)]
     cp = [float(tc.MAE), float(tc.RMSE), float(tc.R2)]
     xx = np.arange(len(labels))
@@ -347,15 +350,17 @@ def fig_model_comparison():
     ax.bar(xx + w / 2 + 0.01, cp, width=w, color=F.SERIES[1],
            label="Chemprop (그래프 신경망)")
     for i, (a_, b_) in enumerate(zip(lg, cp)):
-        ax.text(i - w / 2 - 0.01, a_ + 0.015, f"{a_:.3f}", ha="center",
-                fontsize=8.8, color=F.INK)
+        # 두 막대가 붙어 있어 같은 높이에 적으면 숫자끼리 닿는다. 층을 나눈다.
+        ax.text(i - w / 2 - 0.01, a_ + 0.055, f"{a_:.3f}", ha="center",
+                fontsize=10.5, color=F.INK)
         ax.text(i + w / 2 + 0.01, b_ + 0.015, f"{b_:.3f}", ha="center",
-                fontsize=8.8, color=F.INK)
+                fontsize=10.5, color=F.INK)
     ax.set_xticks(xx)
-    ax.set_xticklabels(labels, fontsize=9)
-    ax.set_ylim(0, max(lg + cp) * 1.38)
+    ax.set_xticklabels(labels, fontsize=12.5)
+    ax.set_ylim(0, max(lg + cp) * 1.45)
     ax.set_title("성능은 사실상 같다")
-    ax.legend(loc="upper right", ncol=1, fontsize=8.5)
+    ax.set_xlabel("MAE·RMSE는 작을수록, R²는 클수록 좋다", fontsize=11)
+    ax.legend(loc="upper right", ncol=1, fontsize=10.9)
     F.tidy(ax)
 
     ax = axes[1]
@@ -382,7 +387,7 @@ def fig_model_comparison():
         r4 = spearmanr(d4.pred_pchembl, d4.pred_chemprop).statistic
         note += (f"\n\n상위 후보 {len(d4):,}개에서는 {r4:.3f}.\n"
                  f"점수 폭이 좁아 순위가 쉽게 뒤집힌다.")
-    ax.text(0.03, 0.97, note, transform=ax.transAxes, va="top", fontsize=9,
+    ax.text(0.03, 0.97, note, transform=ax.transAxes, va="top", fontsize=11.6,
             color=F.INK)
     F.tidy(ax, grid_axis="both")
     ax.grid(True, color=F.GRID, linewidth=0.8)
@@ -415,17 +420,23 @@ def fig_compute_budget():
     fig, axes = plt.subplots(1, 2, figsize=(10.0, 3.6),
                              gridspec_kw={"width_ratios": [1.5, 1]})
     ax = axes[0]
-    lab = [s.replace("단계 ", "단계\n") for s in b["단계"]]
+    # 글자를 키우면 '활성 예측'과 '골격 다양화'가 서로 닿는다. 뜻이 통하는
+    # 선에서 가장 긴 이름을 줄인다.
+    short = {"골격 다양화": "다양화", "활성 예측": "활성 예측", "구조 필터": "구조 필터"}
+    lab = []
+    for s in b["단계"]:
+        head, _, tail = s.partition(" ")
+        lab.append(f"{head}\n{short.get(tail, tail)}")
     x = list(range(len(b)))
     ax.bar(x, b.per, color=F.SEQ[4], width=0.5)
     ax.set_yscale("log")
     ax.set_xticks(x)
-    ax.set_xticklabels(lab, fontsize=8.5)
+    ax.set_xticklabels(lab, fontsize=10.9)
     ax.yaxis.set_major_formatter(FuncFormatter(plain))
     ax.set_ylabel("분자 하나당 코어·초 (로그 눈금)")
     ax.set_title("분자당 비용과 처리량을 함께 고려한 단계 설계")
     for xx, v in zip(x, b.per):
-        ax.text(xx, v * 1.7, f"{v:,.3g}", ha="center", fontsize=8.8, color=F.INK)
+        ax.text(xx, v * 1.7, f"{v:,.3g}", ha="center", fontsize=11.2, color=F.INK)
     ax.set_ylim(b.per.min() / 5, b.per.max() * 60)
     F.tidy(ax)
 
@@ -441,13 +452,15 @@ def fig_compute_budget():
     fun = pd.read_csv(os.path.join(EXP, "counts_funnel.csv"))
     n_all = int(fun[fun["단계"].str.contains("PAINS")]["남은 수"].iloc[0])
     ax.text(0.5, 0.80, f"도킹을 {n_all/1e4:,.0f}만 개 전부에 돌렸다면", ha="center",
-            fontsize=10.5, color=F.INK2, transform=ax.transAxes)
+            fontsize=13.5, color=F.INK2, transform=ax.transAxes)
     ax.text(0.5, 0.44, f"{days:,.0f}일", ha="center", fontsize=52,
             color=F.STATUS["critical"], transform=ax.transAxes, fontweight="bold")
     ax.text(0.5, 0.26, f"14코어 기준 · {float(dock['전수로 돌렸다면 코어·시간']):,.0f} 코어·시간",
-            ha="center", fontsize=9.5, color=F.INK2, transform=ax.transAxes)
-    ax.text(0.5, 0.08, f"실제로는 300개만 돌려 {float(dock['실제 코어·시간']):.1f} 코어·시간을 썼다",
-            ha="center", fontsize=9.5, color=F.INK, transform=ax.transAxes)
+            ha="center", fontsize=12.1, color=F.INK2, transform=ax.transAxes)
+    ax.text(0.5, 0.08,
+            f"실제로는 {int(float(dock['실제로 돌린 분자 수'])):,}개만 돌려 "
+            f"{float(dock['실제 코어·시간']):.1f} 코어·시간을 썼다",
+            ha="center", fontsize=12.1, color=F.INK, transform=ax.transAxes)
     F.save(fig, "fig10_compute_budget.png")
     record("fig10_compute_budget.png",
            "단계별 계산 비용과, 깔때기를 쓰지 않았을 때의 소요 시간",
@@ -484,17 +497,17 @@ def fig_redocking():
               for v in d.rmsd]
     ax.barh(y, d.rmsd, color=colors, height=0.42)
     ax.axvline(2.0, color=F.INK, linewidth=1.2, linestyle="--")
-    ax.text(2.06, len(d) - 0.5, "성공 기준 2.0 Å", fontsize=9, color=F.INK,
+    ax.text(2.06, len(d) - 0.5, "성공 기준 2.0 Å", fontsize=11.6, color=F.INK,
             va="top")
     ax.set_yticks(y)
-    ax.set_yticklabels(d["설정"], fontsize=9)
+    ax.set_yticklabels(d["설정"], fontsize=11.6)
     ax.set_xlabel("원래 결정 구조 자세와의 차이 RMSD (Å, 작을수록 좋음)")
     ax.set_title("브린졸아미드를 제자리에 다시 넣지 못했다")
     ax.set_xlim(0, float(d.rmsd.max()) * 1.35)
     for yy, v in zip(y, d.rmsd):
-        ax.text(v + 0.06, yy, f"{v:.2f}", va="center", fontsize=9, color=F.INK)
+        ax.text(v + 0.06, yy, f"{v:.2f}", va="center", fontsize=11.6, color=F.INK)
     ax.annotate("설정을 7가지로 바꿔도 모두 실패했다.",
-                xy=(0, -0.30), xycoords="axes fraction", fontsize=8.5,
+                xy=(0, -0.30), xycoords="axes fraction", fontsize=10.9,
                 color=F.INK2)
     F.tidy(ax, grid_axis="x")
 
@@ -510,14 +523,14 @@ def fig_redocking():
         pct = 100 * (ok.vina_score < ref).mean()
         ax.annotate(f"승인약 브린졸아미드 {ref:.1f}\n후보 {pct:.0f}%가 이보다 좋다",
                     xy=(ref, ax.get_ylim()[1] * 0.97), xytext=(6, 0),
-                    textcoords="offset points", fontsize=8.6, color=F.INK,
+                    textcoords="offset points", fontsize=11.0, color=F.INK,
                     va="top", ha="left")
         ax.set_xlabel("Vina 점수 (kcal/mol, 낮을수록 좋음)")
         ax.set_ylabel("후보 수")
         ax.set_title(f"점수로도 갈라내지 못한다 (n={len(ok):,})")
         ax.annotate("승인약보다 좋은 점수를 거의 다 받아 버린다.\n"
                     "따라서 도킹 점수로 거르지 않고 기록만 한다.",
-                    xy=(0, -0.30), xycoords="axes fraction", fontsize=8.5,
+                    xy=(0, -0.30), xycoords="axes fraction", fontsize=10.9,
                     color=F.INK2)
         F.tidy(ax)
         srcs.append("experiment/docking_results.csv")
@@ -597,7 +610,7 @@ def fig_chemical_space():
     ax.set_xlabel("예측 pChEMBL")
     ax.set_ylabel("분자 수")
     ax.set_title("새로 만든 분자의 점수 분포")
-    ax.legend(loc="upper right", fontsize=8.5)
+    ax.legend(loc="upper right", fontsize=10.9)
     F.tidy(ax)
 
     ax = axes[1]
@@ -609,11 +622,11 @@ def fig_chemical_space():
     bars = ax.bar(xs, vals, color=colors, width=0.5)
     for b, v in zip(bars, vals):
         ax.text(b.get_x() + b.get_width() / 2, v + max(vals) * 0.02, f"{v:,}",
-                ha="center", fontsize=10, color=F.INK)
+                ha="center", fontsize=12.8, color=F.INK)
     ax.set_ylabel("서로 다른 골격 수")
     ax.set_ylim(0, max(vals) * 1.2)
     ax.set_xticks(xs)
-    ax.set_xticklabels(names, fontsize=8.5)
+    ax.set_xticklabels(names, fontsize=10.9)
     ax.set_title("구조의 다양성")
     F.tidy(ax)
     F.save(fig, "fig13_chemical_space.png")

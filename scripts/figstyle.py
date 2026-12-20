@@ -1,4 +1,4 @@
-"""보고서 그림의 공통 스타일.
+﻿"""보고서 그림의 공통 스타일.
 
 그림은 흰 배경의 정적 이미지(PNG)로 문서에 들어간다. 따라서 밝은 모드 한 가지만
 쓰고, 축과 직접 라벨이 표 보기를 대신한다.
@@ -53,11 +53,14 @@ def apply():
         "savefig.dpi": 200,
         "savefig.bbox": "tight",
         "figure.dpi": 110,
-        "font.size": 10,
-        "axes.titlesize": 11.5,
+        # 그림은 Word에서 본문 폭보다 좁게 들어간다. 그만큼 글씨가 작아지므로
+        # 원본에서 미리 키워 둔다. 12 cm로 넣으면 축척이 0.5~0.6배가 되는데,
+        # 아래 크기면 종이 위에서 8~9 pt로 읽힌다.
+        "font.size": 13,
+        "axes.titlesize": 16,
         "axes.titleweight": "bold",
         "axes.titlelocation": "left",
-        "axes.labelsize": 10,
+        "axes.labelsize": 15,
         "axes.labelcolor": INK2,
         "axes.edgecolor": AXIS,
         "axes.linewidth": 0.8,
@@ -67,12 +70,12 @@ def apply():
         "grid.linewidth": 0.8,
         "xtick.color": INK2,
         "ytick.color": INK2,
-        "xtick.labelsize": 9,
-        "ytick.labelsize": 9,
+        "xtick.labelsize": 11,
+        "ytick.labelsize": 14,
         "xtick.direction": "out",
         "ytick.direction": "out",
         "legend.frameon": False,
-        "legend.fontsize": 9,
+        "legend.fontsize": 12,
         "lines.linewidth": 2.0,
         "lines.markersize": 5,
         "text.color": INK,

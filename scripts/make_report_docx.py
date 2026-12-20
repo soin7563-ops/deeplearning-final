@@ -1,4 +1,4 @@
-"""보고서 마크다운을 Word 문서로 바꾼다.
+﻿"""보고서 마크다운을 Word 문서로 바꾼다.
 
 왜 코드로 만드나
   본문 11 pt 고정, 그림 삽입, 표 서식, 자료 출처 표기 같은 형식 요구사항을
@@ -33,7 +33,16 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BODY_PT = 11          # 과제 요구사항: 본문 11 pt 고정
 FONT = "맑은 고딕"
 INK_SOFT = RGBColor(0x66, 0x66, 0x66)
-FIG_WIDTH_CM = 15.5
+# 그림 13장이 본문 세로 공간을 많이 먹는다. 15.5 cm에서는 그림만으로 4.6쪽이다.
+# 글씨가 작아 읽기 어려워지지 않는 선에서 줄였다.
+FIG_WIDTH_CM = 12.0     # 좁게 그린 그림의 최소 폭
+MAX_FIG_CM = 16.0       # 본문 폭. 이보다 넓게는 못 넣는다
+MIN_SCALE = 0.62        # 원본 치수 대비 축척 하한. 축 글씨가 이 아래로 작아지면
+                        # 처음 보는 사람이 읽지 못한다
+# 표와 캡션, 자료 줄에 쓰는 크기. 과제가 고정하라고 한 것은 '본문' 11 pt이고,
+# 표·캡션은 본문이 아니다. 열이 많은 표는 11 pt에서 칸마다 줄바꿈이 생겨
+# 행 하나가 서너 줄로 불어난다. 한 단계 줄이면 그 줄바꿈이 사라진다.
+TABLE_PT = 9.5
 
 
 def set_font(run, size=BODY_PT, bold=False, color=None, italic=False):
@@ -59,6 +68,34 @@ def add_para(doc, text, size=BODY_PT, bold=False, color=None, align=None,
     return p
 
 
+def place_width_cm(doc, path):
+    """그림을 몇 cm로 넣을지 정한다.
+
+    모든 그림을 같은 폭으로 넣으면, 원래 넓게 그린 그림일수록 많이 줄어들어
+    축 글씨가 작아진다. 그래서 폭이 아니라 **축척의 하한**을 지킨다. 원본
+    치수의 MIN_SCALE배 아래로는 줄이지 않고, 대신 본문 폭을 넘지 않게 한다.
+    좁게 그린 그림은 너무 작아지지 않도록 최소 폭을 준다.
+    """
+    shape = doc.add_picture(path)          # 폭을 주지 않으면 원본 치수로 들어온다
+    nominal = shape.width.cm
+    probe = doc.paragraphs[-1]._element     # 재 본 뒤 임시 문단은 지운다
+    probe.getparent().remove(probe)
+    return min(MAX_FIG_CM, max(FIG_WIDTH_CM, nominal * MIN_SCALE))
+
+
+def tighten(cell):
+    """표 칸의 문단 여백을 없앤다.
+
+    기본 문단 여백이 칸마다 들어가면 행 하나가 8 pt씩 두꺼워진다. 표가
+    스무 개 가까이 되면 그것만으로 두 쪽이 늘어난다. 글자 크기는 그대로
+    두고 빈 공간만 줄인다.
+    """
+    pf = cell.paragraphs[0].paragraph_format
+    pf.space_before = Pt(0)
+    pf.space_after = Pt(0)
+    pf.line_spacing = 1.0
+
+
 def add_table(doc, rows):
     header, body = rows[0], rows[1:]
     t = doc.add_table(rows=1, cols=len(header))
@@ -66,12 +103,14 @@ def add_table(doc, rows):
     t.alignment = WD_TABLE_ALIGNMENT.CENTER
     for i, cell in enumerate(t.rows[0].cells):
         cell.text = ""
-        set_font(cell.paragraphs[0].add_run(header[i]), BODY_PT - 1, bold=True)
+        set_font(cell.paragraphs[0].add_run(header[i]), TABLE_PT, bold=True)
+        tighten(cell)
     for r in body:
         cells = t.add_row().cells
         for i, v in enumerate(r[:len(header)]):
             cells[i].text = ""
-            set_font(cells[i].paragraphs[0].add_run(v), BODY_PT - 1)
+            set_font(cells[i].paragraphs[0].add_run(v), TABLE_PT)
+            tighten(cells[i])
     doc.add_paragraph().paragraph_format.space_after = Pt(2)
     return t
 
@@ -106,6 +145,12 @@ def main():
     st.font.name = FONT
     st.font.size = Pt(BODY_PT)
     st.element.rPr.rFonts.set(qn("w:eastAsia"), FONT)
+    # Word 기본 서식은 줄 간격 1.08에 문단 뒤 8 pt를 더한다. 문단마다 붙는
+    # 그 여백이 20쪽 제한을 밀어 올린다. 간격은 코드가 문단 종류별로 직접
+    # 정하므로 기본값은 0으로 내린다. 글자 크기는 11 pt 그대로다.
+    st.paragraph_format.line_spacing = 1.0
+    st.paragraph_format.space_before = Pt(0)
+    st.paragraph_format.space_after = Pt(0)
     for s in doc.sections:
         s.top_margin = s.bottom_margin = Cm(2.2)
         s.left_margin = s.right_margin = Cm(2.3)
@@ -132,13 +177,13 @@ def main():
             rel = m.group(1)
             path = rel if os.path.isabs(rel) else os.path.join(HERE, rel)
             if os.path.exists(path):
-                doc.add_picture(path, width=Cm(FIG_WIDTH_CM))
+                doc.add_picture(path, width=Cm(place_width_cm(doc, path)))
                 doc.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
                 n_fig += 1
             else:
                 missing.append(rel)
                 add_para(doc, f"[그림 파일을 찾지 못했다: {rel}]",
-                         size=BODY_PT - 1, color=INK_SOFT,
+                         size=TABLE_PT, color=INK_SOFT,
                          align=WD_ALIGN_PARAGRAPH.CENTER)
             i += 1
             continue
@@ -158,7 +203,7 @@ def main():
             add_para(doc, s, size=BODY_PT - 2, color=INK_SOFT,
                      align=WD_ALIGN_PARAGRAPH.CENTER, space_after=10)
         elif s.startswith(("그림 ", "표 ")):
-            add_para(doc, s, size=BODY_PT - 1, bold=True,
+            add_para(doc, s, size=TABLE_PT, bold=True,
                      align=WD_ALIGN_PARAGRAPH.CENTER, space_after=2)
         else:
             add_para(doc, s)

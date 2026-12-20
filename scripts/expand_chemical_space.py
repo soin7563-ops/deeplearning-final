@@ -156,7 +156,11 @@ def main():
             "MW": round(Descriptors.MolWt(m), 2),
             "cLogP": round(Crippen.MolLogP(m), 2),
             "TPSA": round(Descriptors.TPSA(m), 2),
-            "scaffold": MurckoScaffold.MurckoScaffoldSmiles(mol=m),
+            # 고리가 없는 분자는 골격이 빈 문자열로 나온다. 그대로 두면
+            # CSV에 썼다가 다시 읽을 때 결측이 되어 골격 수가 하나 줄고,
+            # 표와 그림의 숫자가 어긋난다. 이름을 붙여 둔다.
+            "scaffold": (MurckoScaffold.MurckoScaffoldSmiles(mol=m)
+                         or "(비고리)"),
         })
     print(f"아연 결합기 없음 {n_no_zn:,} · 1단계 규칙 탈락 {n_rule:,} · "
           f"PAINS {n_pains:,} → 남은 분자 {len(rows):,}개")
