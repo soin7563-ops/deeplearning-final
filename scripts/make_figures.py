@@ -564,17 +564,21 @@ def fig_final_structures():
         # 아연에 붙는 작용기를 눈에 띄게 칠한다
         match = m.GetSubstructMatch(zn)
         highlights.append(list(match) if match else [])
-        legends.append(f"{r.순위}. {r.id}\n"
-                       f"예측 pChEMBL {r.pred_pchembl:.1f} / "
-                       f"{r.pred_chemprop:.1f}\n"
-                       f"MW {r.MW:.0f} · cLogP {r.cLogP:.1f}")
+        # RDKit 격자는 여러 줄 범례를 칸 안에 제대로 넣지 못해 줄이 겹친다.
+        # 한 줄로 쓴다. MW·cLogP는 본문 표에 있으므로 여기서는 뺀다.
+        legends.append(f"{r.순위}. {r.id}  "
+                       f"예측 {r.pred_pchembl:.1f}/{r.pred_chemprop:.1f}")
     if not mols:
         print("  건너뜀 (구조를 읽지 못함)")
         return
+    # 범례가 들어갈 아래 여백을 넉넉히 주고 글자도 키운다. 이 그림은 폭이
+    # 좁아 보고서에서 많이 줄지 않으므로, 원본에서 작게 그리면 그대로 작다.
+    opts = rdMolDraw2D.MolDrawOptions()
+    opts.legendFontSize = 20
+    opts.legendFraction = 0.22
     img = Draw.MolsToGridImage(
-        mols, molsPerRow=4, subImgSize=(300, 260), legends=legends,
-        highlightAtomLists=highlights, useSVG=False,
-        drawOptions=rdMolDraw2D.MolDrawOptions())
+        mols, molsPerRow=4, subImgSize=(360, 340), legends=legends,
+        highlightAtomLists=highlights, useSVG=False, drawOptions=opts)
     path = os.path.join(F.FIGDIR, "fig12_final_structures.png")
     data = img.data if hasattr(img, "data") else img
     if isinstance(data, bytes):
@@ -584,7 +588,8 @@ def fig_final_structures():
         img.save(path)
     print("  저장 fig12_final_structures.png")
     record("fig12_final_structures.png",
-           "최종 후보 상위 8개의 구조. 색칠한 부분은 아연에 붙는 1차 설폰아미드",
+           "최종 후보 상위 8개의 구조. 색칠한 부분은 아연에 붙는 1차 설폰아미드이고, "
+           "옆 숫자는 예측 pChEMBL(LightGBM/Chemprop)이다",
            ["experiment/final_candidates.csv"])
 
 

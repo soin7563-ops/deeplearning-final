@@ -305,7 +305,8 @@ Vinardo로 바꿔 7가지를 시도했으나 RMSD가 3.26 Å 아래로 내려가
 
 ![](figures/fig12_final_structures.png)
 
-그림 12. 최종 후보 상위 8개의 구조. 색칠한 부분이 아연에 붙는 1차 설폰아미드다.
+그림 12. 최종 후보 상위 8개의 구조. 색칠한 부분이 아연에 붙는 1차 설폰아미드이고,
+이름 옆 숫자는 예측 pChEMBL(LightGBM/Chemprop)이다.
 
 자료: experiment/final_candidates.csv
 
