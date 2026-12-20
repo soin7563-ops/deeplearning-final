@@ -488,6 +488,45 @@ def check_against_files(lines, body):
         check(g, "'학습 골격 포함'을 뒤집어 말하지 않음", not flipped,
               ", ".join(sorted(set(flipped))[:4]))
 
+    # (다-2) 단위. compute_budget.csv는 코어·초, compute_counterfactual.csv는
+    # 코어·시간이다. 두 파일을 한 표로 합치면 머리글 하나에 두 단위가 들어간다.
+    # 1차 생성본이 그렇게 해서, 전수 도킹 39,172 코어·시간을 '코어·초'라 적었다.
+    cf = os.path.join(HERE, "experiment", "compute_counterfactual.csv")
+    if os.path.exists(cf):
+        import csv as _csv
+        with open(cf, encoding="utf-8-sig") as f:
+            rows = list(_csv.DictReader(f))
+        hours = [r["전수로 돌렸다면 코어·시간"] for r in rows]
+        big = max(hours, key=lambda x: float(x))
+        # 표에서는 머리글과 값이 다른 줄에 있으므로 값 옆을 보는 것으로는
+        # 잡히지 않는다. '전수'와 '코어·초'가 한 줄에 같이 있으면 그 자체로
+        # 틀렸다. 전수 수치는 파일에 코어·시간으로만 들어 있다.
+        bad = [ln.strip()[:50] for ln in plain.splitlines()
+               if "전수" in ln and "코어·초" in ln]
+        check(g, "전수 계산량의 단위를 코어·시간으로 씀", not bad,
+              f"{big}은 코어·시간이다. 코어·초라고 적은 줄: " + " / ".join(bad[:2]))
+
+    # (다-3) 분자당 비용은 파일에 적힌 자릿수 그대로 옮긴다. 1차 생성본은
+    # 0.00006을 0.0006으로, 0.00242를 0.013(다른 열의 값)으로 적었다.
+    cr = os.path.join(HERE, "experiment", "stage_cut_rationale.csv")
+    if os.path.exists(cr):
+        import csv as _csv
+        with open(cr, encoding="utf-8-sig") as f:
+            rows = list(_csv.DictReader(f))
+        ok_vals = set()
+        for r in rows:
+            v = r.get("다음 단계 분자당 코어·초", "").strip()
+            if v and v != "nan":
+                ok_vals |= {v, f"{float(v):g}", str(float(v))}
+        said = re.findall(r"(?:분자당|다음 단계가|단계는)\s*([\d.]+)\s*코어·초",
+                          plain)
+        wrong = [s for s in said
+                 if not any(abs(float(s) - float(v)) < 1e-9
+                            for v in ok_vals if v)]
+        check(g, "분자당 코어·초가 파일의 값과 일치", not wrong,
+              f"파일에 없는 값: {', '.join(wrong)} "
+              f"(파일: {', '.join(sorted(ok_vals, key=float))})")
+
     # (라) ChEMBL 전체 화합물 수를 '표적 관련 분자 수'로 바꿔 말하면 안 된다.
     bad = []
     for s in re.split(r"(?<=다\.)\s+", plain.replace("\n", " ")):
