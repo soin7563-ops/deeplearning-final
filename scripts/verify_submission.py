@@ -347,10 +347,24 @@ def check_submission():
           "원고가 변환에서 조용히 깨지는 것을 잡는다", fatal=True)
 
     # 절대경로는 한 대의 컴퓨터에서만 맞는다. 재현이 거기서 끊긴다.
-    ap = re.compile(r"[A-Za-z]:\\\\?[\w\\/]+|/home/\w+|/Users/\w+")
+    # 드라이브 문자 뒤에 **폴더 한 칸과 구분자가 더** 있어야 경로로 친다.
+    # `[A-Za-z]:\\?[\w\\/]+`처럼 느슨하게 쓰면 소스의 정규식 이스케이프까지
+    # 걸린다. 실제로 `reasoning_effort:\s*`의 `t:\s`가 잡혔다.
+    ap = re.compile(r"[A-Za-z]:[\\/](?:[\w .-]+[\\/])+|/home/\w+|/Users/\w+")
     for label, path in (("SKILL.md", SKILL), ("AGENTS.md", agents)):
         hit = sorted(set(ap.findall(read_text(path))))
         check(g, f"{label}에 절대경로 없음", not hit, ", ".join(hit[:3]), fatal=True)
+
+    # 지시문만 보면 검사 범위가 좁다. 스크립트에 박힌 경로도 다음 컴퓨터에서
+    # 똑같이 끊긴다. 저장소에 올라가는 우리 코드를 전부 본다
+    # (tools/의 내려받은 원본은 .gitignore가 막고 있어 제출물이 아니다).
+    sdir = os.path.join(HERE, "scripts")
+    bad = []
+    for fn in sorted(os.listdir(sdir)):
+        if fn.endswith(".py") and ap.search(read_text(os.path.join(sdir, fn))):
+            bad.append(fn)
+    check(g, "scripts의 모든 .py에 절대경로 없음", not bad,
+          ", ".join(bad[:3]), fatal=True)
 
     md = os.path.join(REP, "final.md")
     dx = os.path.join(REP, "final.docx")
