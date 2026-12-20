@@ -73,8 +73,15 @@ def main():
         w = csv.writer(f)
         w.writerow(["stage", "n", "note"])
         w.writerow(["2단계 상위", len(rows), "stage2_scored_top.csv"])
+        # 산수가 맞아야 한다. 50,000 - 6,431 != 20,000이라 '초과 제외'만 적으면
+        # 나머지가 어디로 갔는지 설명되지 않는다. 실제 동작은 점수 순으로
+        # 내려가며 담다가 목표 수를 채우면 멈추는 것이고, 그 아래는 보지 않았다.
+        unseen = len(rows) - len(kept) - dropped
         w.writerow(["골격 다양화 통과", len(kept),
-                    f"골격당 최대 {a.per_scaffold}개, 초과 {dropped:,}개 제외"])
+                    f"점수 순으로 내려가며 골격당 최대 {a.per_scaffold}개까지 담아 "
+                    f"{len(kept):,}개를 채웠다. 담는 동안 골격 상한으로 "
+                    f"{dropped:,}개를 건너뛰었고, 채운 시점 아래의 "
+                    f"{unseen:,}개는 보지 않았다"])
         w.writerow(["남은 골격 수", len({r['scaffold'] for r in kept}), ""])
         w.writerow(["그중 기학습 활성 분자", n_known, "농축 검증용 표시"])
     print("저장: experiment/stage3_diverse.csv, data/stage3_for_chemprop.csv")

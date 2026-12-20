@@ -27,8 +27,18 @@ MEASURED = [
     ("3단계 골격 다양화", "Bemis-Murcko 골격 집계", 50_000, 3.0, 1),
     ("4단계 재채점", "Chemprop D-MPNN 예측", 20_000, 48.4, 1),
     ("5단계 ADMET", "ADMET-AI 다중과제 예측", 2_000, 48.0, 1),
-    ("6단계 도킹", "AutoDock Vina 결합 자세 탐색", 300, 62.0 * 300 / 14, 14),
 ]
+
+# 도킹은 1차 300건을 돌린 뒤, 용해도 기준을 고치면서 바뀐 후보 8건을 같은
+# 설정으로 더 돌렸다. 건수를 300으로 적어 두면 docking_results.csv와 어긋나므로
+# 실제 실행 기록에서 읽는다. 분자당 비용(62 코어·초)은 1차 실행의 측정값이다.
+DOCK_PER_MOL_CORE_SEC = 62.0
+DOCK_CORES = 14
+_dock_path = os.path.join(EXP, "docking_results.csv")
+N_DOCKED = (len(pd.read_csv(_dock_path)) if os.path.exists(_dock_path) else 300)
+MEASURED.append((
+    "6단계 도킹", "AutoDock Vina 결합 자세 탐색", N_DOCKED,
+    DOCK_PER_MOL_CORE_SEC * N_DOCKED / DOCK_CORES, DOCK_CORES))
 
 TRAINING = [
     ("LightGBM 활성 모델", "학습", 2160.5, 14, "models/lgbm_activity.txt"),

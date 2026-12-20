@@ -56,6 +56,7 @@ ChEMBL 37 배포 파일 `chembl_37_chemreps.txt.gz`의 행 수를 사용했다. 
 | `stage1_rejected_sample.csv` | 탈락한 분자의 표본 (2,000개에 1개 비율). 왜 탈락했는지 포함 |
 | `stage2_score_histogram.csv` | 227만 개 전체의 활성 점수 분포 |
 | `stage3_diverse.csv` | 골격 다양화를 거친 2만 개 |
+| `final_shortlist.csv` | 골격당 하나만 남긴 328개 전부. `최종 후보에 포함` 열로 마지막 컷의 앞뒤를 구분했다 |
 | `stage4_rescored.csv` / `stage4_all_rescored.csv` | 두 모델의 합의 순위 |
 | `stage5_admet_full.csv` | ADMET 지표 104개 원값 전부 |
 | `stage5_admet_judged.csv` | 그중 판정에 쓴 지표와 탈락 사유 |

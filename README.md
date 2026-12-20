@@ -20,11 +20,24 @@ GPU 없는 노트북에서 분자당 비용과 처리 분자 수를 함께 고�
 | 농축 배수(학습에 쓰지 않은 활성 분자 기준) | 102배 | `experiment/enrichment_validation.csv` |
 | 활성 예측 성능(처음 보는 골격) | MAE 0.710 log | `experiment/model_lgbm_metrics.csv` |
 | 도킹 | **쓸 수 없다고 판정** (검사 3가지 모두 실패) | `experiment/docking_verdict.csv` |
-| 총 계산량 | 34.1 코어·시간 | `experiment/compute_budget.csv` |
+| 총 계산량 | 34.2 코어·시간 | `experiment/compute_budget.csv` |
+
+### 과제가 요구한 세 가지 거름 기준을 무엇으로 했나
+
+| 과제가 요구한 것 | 이 연구가 쓴 것 | 근거 파일 |
+|---|---|---|
+| 약효 — 타겟 단백질 **결합 강도** (도구로 GNINA 지목) | ChEMBL의 CA2 실측 활성(pChEMBL)으로 학습한 회귀 모델 2개. 2·4단계에서 걸렀다 | `model_lgbm_metrics.csv`, `model_chemprop_metrics.csv` |
+| 물리화학적 성질 (solubility, logP 등) | 1단계 Ro5(분자량·cLogP·HBD·HBA), 5단계 용해도 하한 | `counts_funnel.csv`, `solubility_threshold_calibration.csv` |
+| ADMET | ADMET-AI 104개 지표, 승인약 백분위로 보정한 기준 | `admet_threshold_calibration.csv` |
+
+**결합 강도를 안 쓴 것이 아니다.** 구조 기반 도킹 대신 리간드 기반 예측으로 썼다.
+GNINA는 NVIDIA GPU와 Docker가 필요해 쓰지 못했고(아래 표), 대체한 AutoDock Vina
+점수도 검증에 실패해 거르는 데 쓰지 않았다. 그 판단의 근거가 다음 절이다.
 
 ### 도킹을 거르는 데 쓰지 않은 이유
 
-도킹은 흔히 쓰는 방법이라 일단 돌려 봤다. 300개를 돌렸고 279개가 성공했다.
+도킹은 흔히 쓰는 방법이라 일단 돌려 봤다. 308건을 돌려 289건이 성공했고
+(시간 초과 18, 오류 1), 최종 후보 30개는 모두 점수를 가지고 있다.
 그런데 쓸 만한지 따져 보니 세 가지 검사가 모두 실패했다.
 
 | 검사 | 묻는 것 | 결과 |
@@ -42,19 +55,27 @@ CA2는 활성 부위에 아연 이온이 있는 금속효소다. Vina의 점수 
 
 ### 뜻하지 않게 얻은 검증
 
-모델이 227만 개 중 **1위와 3위**로 올린 두 분자는, 학습 자료에 들어 있지 않았는데
-ChEMBL에 CA2 저해 활성이 이미 보고돼 있었다. 학습 자료는 pChEMBL 값이 있는
-기록만 모았고, 이 두 분자는 그 값이 비어 있어 빠졌기 때문이다.
+최종 후보 30개 중 3개는 학습 자료에 없었는데 ChEMBL에 CA2 활성이 이미
+보고돼 있었다. 빠진 이유가 각각 다르고, 그 이유가 곧 이 연구의 자료 수집
+한계다.
 
-| 화합물 | 모델 순위 | 예측 pChEMBL | 실측 | 오차 |
-|---|---|---|---|---|
-| CHEMBL3608873 | 1위 | 10.53 | Ki 0.009 nM (pKi 11.05) | 0.53 log |
-| CHEMBL3608874 | 3위 | 9.90 | Ki 0.008 nM (pKi 11.10) | 1.20 log |
+| 화합물 | 모델 순위 | 예측 pChEMBL | 실측 | 오차 | 학습 자료에서 빠진 이유 |
+|---|---|---|---|---|---|
+| CHEMBL3608873 | 1위 | 10.53 | Ki 0.009 nM (pKi 11.05) | 0.53 log | ChEMBL에 pChEMBL 값이 비어 있음 |
+| CHEMBL3608874 | 2위 | 9.90 | Ki 0.008 nM (pKi 11.10) | 1.20 log | ChEMBL에 pChEMBL 값이 비어 있음 |
+| CHEMBL331858 | 25위 | 8.40 | Kd 0.1 nM (pKd 10.0) | 1.60 log | **Kd로만 측정**. 이 연구가 제외한 척도 |
 
-두 건뿐이라 통계적 근거가 아니다. `ca2_train.csv`의 실제 분할 기준으로 CHEMBL3608873의
-골격은 학습에 있었고 CHEMBL3608874의 골격은 없었다. 따라서 두 오차를 묶어 처음 보는
-골격 시험 집합 MAE와 직접 비교하지 않는다. 근거:
-`experiment/final_candidates_novelty.csv`
+주의할 점이 셋이다.
+
+1. 세 건뿐이라 통계적 근거가 아니다. 세 오차를 묶어 시험 집합 MAE와 비교하지
+   않는다.
+2. `ca2_train.csv` 기준으로 CHEMBL3608873의 골격은 학습에 있었고, 나머지 둘의
+   골격은 없었다.
+3. CHEMBL331858의 실측은 **Kd**다. 이 연구는 Kd가 Ki와 55.8%만 일치해 학습에서
+   뺐으므로, 모델이 배운 척도와 다른 척도의 값이다. 표에 남기되 오차를 같은
+   무게로 읽지 않는다.
+
+근거: `experiment/final_candidates_novelty.csv`
 
 ### 화합물 수의 출처
 
@@ -86,10 +107,11 @@ GPU도 Docker도 없는 PC에서 했다. 전체 계산비용은 분자당 코어
 | 3 | 골격 다양화 | 0.00006 | 50,000 |
 | 4 | Chemprop D-MPNN | 0.0024 | 20,000 |
 | 5 | ADMET-AI | 0.024 | 2,000 |
-| 6 | AutoDock Vina 도킹 | 62 | 300 |
+| 6 | AutoDock Vina 도킹 | 62 | 308 |
 
 도킹은 분자당 62 코어·초로 계산량이 크다. 227만 개 전부에 돌렸다면
-14코어로 **117일**이 걸린다. 그래서 맨 뒤에 두고 300개만 돌렸다.
+14코어로 **117일**이 걸린다. 그래서 맨 뒤에 두고 300개만 골라 돌렸다.
+(이후 용해도 기준을 고치면서 바뀐 후보 8개를 같은 설정으로 더 돌려 308건이 됐다.)
 근거: `experiment/compute_counterfactual.csv`
 
 ## 기준을 정한 방법
@@ -105,9 +127,18 @@ GPU도 Docker도 없는 PC에서 했다. 전체 계산비용은 분자당 코어
 | ADMET 승인약 대비 백분위 ≤ 90 | 8종 모두 통과 | 씀 |
 | Ki + IC50 병합 | 90.0% 가 1 log 이내 일치 | 합침 |
 | Kd 병합 | 55.8% 만 일치 | **뺌** |
+| 용해도 logS 하한 −3.880 | CA2 억제제 승인약 6종 모두 통과 | 씀 |
+
+용해도 하한은 녹내장 치료제 8종을 예측한 뒤 **CA2 억제제 6종만**으로 정했다.
+하한 = (6종 중 최솟값 −3.180) − (용해도 모델 시험 MAE 0.700)이다. 베타차단제
+티몰롤과 프로스타글란딘 프로드러그 라타노프로스트는 작용 기전이 달라 뺐다.
+라타노프로스트(−6.218)를 넣으면 하한이 3 log 내려가 2,000개 중 125개만 걸러
+사실상 없는 단계가 된다. 기전이 다른 그 약은 이 하한을 통과하지 못하며, 이
+기준이 CA2 억제제 계열에만 유효하다는 뜻이다.
 
 근거: `experiment/filter_selection_positive_controls.csv`,
-`admet_threshold_calibration.csv`, `activity_scale_agreement.csv`
+`admet_threshold_calibration.csv`, `activity_scale_agreement.csv`,
+`solubility_threshold_calibration.csv`
 
 ## 하지 않은 것과 그 이유
 

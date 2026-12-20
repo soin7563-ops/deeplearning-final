@@ -115,6 +115,16 @@ def check_audit_items():
     skill = read_text(SKILL)
     figsrc = read_text(os.path.join(HERE, "scripts", "make_figures.py"))
 
+    # 글로 적은 숫자는 계산을 다시 돌려도 따라오지 않는다. 가장 자주 어긋나는
+    # 도킹 실행 건수만이라도 README가 결과 파일과 맞는지 본다.
+    dk = csv("docking_results.csv")
+    if dk is not None and "status" in dk:
+        n_all, n_ok = len(dk), int((dk["status"] == "ok").sum())
+        both = (f"{n_all}건" in readme) and (f"{n_ok}건" in readme)
+        check(g, "README의 도킹 건수가 결과 파일과 일치", both,
+              f"결과 파일: 총 {n_all}건·성공 {n_ok}건. README에 두 수가 다 있어야 한다",
+              fatal=True)
+
     # (1) 깔때기 논리: '싼 것부터'라는 틀린 주장이 남아 있으면 안 된다
     b = csv("compute_budget.csv")
     if b is not None:
@@ -148,6 +158,25 @@ def check_audit_items():
     check(g, "④ 시험 MAE와의 부당한 비교가 제거됨",
           not ("0.710과 같은 수준" in readme or "시험 집합 MAE 0.710과 같은 수준" in readme),
           "아는 골격의 오차를 처음 보는 골격의 MAE와 비교하면 안 된다")
+
+    if nv is not None:
+        tcol = next((c for c in nv.columns if "측정 종류" in c), None)
+        mcol = next((c for c in nv.columns if "실측" in c and "출처" not in c), None)
+        # 학습에서 뺀 척도(Kd)로 잰 값이 섞여 있으면, 그 사실을 SKILL이 짚어야
+        # 한다. 짚지 않으면 다른 척도끼리 오차를 비교한 보고서가 나온다.
+        if tcol is not None:
+            has_kd = nv[tcol].astype(str).str.contains("Kd", case=False, na=False).any()
+            check(g, "④ 학습에서 뺀 척도(Kd)의 한계를 SKILL이 명시",
+                  (not has_kd) or ("Kd" in skill),
+                  "Kd는 Ki와 55.8%만 일치해 학습에서 뺐다. 실측 비교에 그대로 쓸 수 없다",
+                  fatal=True)
+        # 사례 수를 SKILL에 글자로 박아 두면 후보가 바뀔 때마다 틀린 값이 남는다.
+        if mcol is not None:
+            n_blind = int(pd.to_numeric(nv[mcol], errors="coerce").notna().sum())
+            words = {1: "한 건", 2: "두 건", 3: "세 건", 4: "네 건", 5: "다섯 건"}
+            stale = [w for k, w in words.items() if k != n_blind and w in skill]
+            check(g, "④ SKILL에 굳은 사례 수가 남아 있지 않음", not stale,
+                  f"실제 블라인드 사례 {n_blind}건인데 SKILL에 {stale}", fatal=True)
 
     # (5) 용해도로 실제로 걸렀는가
     f = csv("counts_funnel.csv")
@@ -202,6 +231,39 @@ def check_audit_items():
         bad = int((values < threshold).sum())
         check(g, "⑤ 최종 후보가 용해도 기준을 통과", bad == 0,
               f"기준 {threshold:.3f}; 미통과 {bad}개")
+
+    # SKILL이 계산 결과보다 늦게 갱신되는 일이 잦다. SKILL에 적힌 설명이 실제
+    # 보정 파일과 어긋나면, 보고서를 쓰는 모델이 틀린 숫자를 그대로 옮겨 적는다.
+    if cal is not None:
+        ucol = next((c for c in cal.columns if "사용" in c), None)
+        pcol = next((c for c in cal.columns if c.lower() == "pass" or c == "통과"), None)
+        if ucol is not None:
+            n_used = int(cal[ucol].astype(str).isin(["1", "True", "true"]).sum())
+            n_all = len(cal)
+            # 용해도를 말하는 대목에만 적용한다. SKILL 다른 곳의 "7종 중 2종"
+            # (Brenk 필터)까지 끌어오면 엉뚱한 곳을 지적하게 된다.
+            lines, block, take = skill.splitlines(), [], False
+            for ln in lines:
+                starts = ln.lstrip().startswith(("- ", "* ", "#"))
+                if starts:
+                    take = ("logS" in ln and ("하한" in ln or "보정" in ln))
+                if take and ln.strip():
+                    block.append(ln)
+                elif not ln.strip():
+                    take = False
+            said = {int(x) for x in re.findall(r"(\d+)\s*종", "\n".join(block))}
+            wrong = sorted(said - {n_used, n_all})
+            check(g, "SKILL의 용해도 보정 종수가 파일과 일치", not wrong,
+                  f"SKILL에 적힌 종수 {sorted(said)} / 실제 사용 {n_used}종·전체 {n_all}종"
+                  + (f" -> 어긋남 {wrong}" if wrong else ""), fatal=True)
+        if pcol is not None:
+            n_fail = int((~cal[pcol].astype(str).isin(["1", "True", "true"])).sum())
+            # 떨어진 약이 있는데 SKILL이 "모두 통과"라고 적으면 거짓이 된다.
+            claims_all_pass = "모두 통과" in skill and "통과하지 못" not in skill
+            check(g, "SKILL이 탈락 약물을 숨기지 않음",
+                  (n_fail == 0) or (not claims_all_pass),
+                  f"보정표에서 탈락 {n_fail}종. SKILL에 탈락 사실이 적혀 있어야 한다",
+                  fatal=True)
 
     # (6) 컷 숫자의 근거. 존재만으로는 모자라다. 곱셈을 적어 놓고 근거라고
     # 하는 경우가 있어, 무엇을 얻고 무엇을 잃었는지가 들어 있는지 본다.

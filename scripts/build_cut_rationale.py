@@ -35,6 +35,10 @@ CUTS = [
     ("3단계 골격 선택", 20000, "4단계 재채점", "3단계 골격 다양화", "맞바꿈"),
     ("4단계 상위 선택", 2000, "5단계 ADMET", "4단계 합의 순위 상위", "맞바꿈"),
     ("도킹 대상 선택", 300, "6단계 도킹", None, "계산 예산"),
+    # 마지막 컷에는 다음 단계가 없다. 그래서 계산 예산으로도, 농축으로도
+    # 설명되지 않는다. 설명할 수 없는 컷을 설명한 척하지 않고, 무엇으로
+    # 정했는지 그대로 적는다.
+    ("최종 후보 선택", None, None, None, "보고 규모"),
 ]
 
 # 계산 예산에 묶였다고 말하려면 기준이 있어야 한다. 이 PC에서 한 단계에
@@ -52,9 +56,37 @@ def main():
     if len(base):
         held_total = int(base["그중 학습에 안 쓴 것"].iloc[0])
 
+    # 마지막 컷의 앞뒤 수는 적어 두지 않고 결과 파일에서 읽는다.
+    fin = pd.read_csv(os.path.join(EXP, "counts_final.csv"))
+    fin_n = dict(zip(fin["stage"].astype(str).str.strip(),
+                     pd.to_numeric(fin["n"], errors="coerce")))
+    n_before = int(fin_n.get("골격당 하나만 남김", 0))
+    n_final = int(fin_n.get("최종 후보", 0))
+
     rows = []
     prev_held = held_total
     for name, n, nxt, enr_key, kind in CUTS:
+        if kind == "보고 규모":
+            rows.append({
+                "컷": name,
+                "남긴 수": n_final,
+                "다음 단계": "(없음. 마지막 단계)",
+                "다음 단계 분자당 코어·초": "",
+                "다음 단계 예상 코어·시간": "",
+                "예산에 묶였나": "아니오",
+                "이 지점의 농축 배수": "",
+                "남은 미학습 활성 분자": "",
+                "이 컷에서 놓친 미학습 활성": "",
+                "근거": (
+                    f"뒤에 계산 단계가 없으므로 계산 예산과 무관하다. "
+                    f"{n_before:,}개에서 {n_final:,}개로 줄인 것은 보고서에서 구조를 "
+                    f"하나씩 싣고 설명할 수 있는 규모로 정한 것이며, 모델이 "
+                    f"{n_final}등과 {n_final + 1}등을 구분했다는 뜻이 아니다. "
+                    f"{n_final}개는 모두 골격이 서로 다르고 도킹 점수를 가지고 있다. "
+                    f"더 넓게 보려면 {n_before:,}개 전체가 "
+                    f"experiment/final_shortlist.csv에 그대로 있다"),
+            })
+            continue
         row = bud[bud["단계"] == nxt].iloc[0]
         per = float(row["분자 하나당 코어·초"])
         hours = n * per / 3600
@@ -74,7 +106,9 @@ def main():
             why = (f"다음 단계가 분자당 {per:g} 코어·초로 비싸다. "
                    f"{n:,}개로도 {hours:.1f} 코어·시간이 들어 예산 "
                    f"{BUDGET_CORE_HOURS:g} 코어·시간에 가깝다. "
-                   f"이 단계만 예산에 실제로 묶였다")
+                   f"이 단계만 예산에 실제로 묶였다. "
+                   f"(뒤에 용해도 기준을 고치면서 바뀐 후보 몇 개를 같은 설정으로 "
+                   f"더 돌렸다. 실제 실행 건수는 docking_results.csv에 있다)")
         else:
             why = (f"다음 단계는 {hours * 60:.2f} 분이면 끝나므로 예산 제약이 없다. "
                    f"이 컷은 농축 {fold}배를 얻는 대신 "
@@ -102,7 +136,9 @@ def main():
         print(f"기준: 학습에 쓰지 않은 활성 분자 전체 {held_total:,}개\n")
     for r in rows:
         print(f"[{r['컷']}] {r['남긴 수']:,}개 남김")
-        print(f"   다음 단계 {r['다음 단계']} · {r['다음 단계 예상 코어·시간']:.4f} 코어·시간"
+        hrs = r["다음 단계 예상 코어·시간"]
+        hrs_s = f"{hrs:.4f} 코어·시간" if isinstance(hrs, (int, float)) else "계산 없음"
+        print(f"   다음 단계 {r['다음 단계']} · {hrs_s}"
               f" · 예산에 묶였나: {r['예산에 묶였나']}")
         if r["이 지점의 농축 배수"] != "":
             print(f"   농축 {r['이 지점의 농축 배수']}배 · 미학습 활성 "

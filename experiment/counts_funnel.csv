@@ -4,10 +4,10 @@ ChEMBL 전체,2897819,출발점. chembl_37_chemreps.txt.gz 배포본,experiment/
 Ro5 위반 1개 이하,2404017,분자량·cLogP·수소 주개/받개 기준,experiment/counts_stage1.csv,"Ro5 위반 2개 이상 372,457개 제외"
 PAINS 경보 없음,2274525,간섭 가능 구조 제거. Brenk는 승인약을 떨어뜨려 쓰지 않음,experiment/counts_stage1.csv,"PAINS 경보 129,492개 제외"
 활성 예측 상위,50000,LightGBM 활성 예측 점수 상위,experiment/counts_stage2.csv,예측 pChEMBL >= 7.276
-골격 다양화,20000,같은 Bemis-Murcko 골격당 최대 3개,experiment/counts_stage3.csv,"골격당 최대 3개, 초과 6,431개 제외"
+골격 다양화,20000,점수 순으로 내려가며 같은 Bemis-Murcko 골격당 최대 3개까지만 담았다,experiment/counts_stage3.csv,"점수 순으로 내려가며 골격당 최대 3개까지 담아 20,000개를 채웠다. 담는 동안 골격 상한으로 6,431개를 건너뛰었고, 채운 시점 아래의 23,569개는 보지 않았다"
 그래프 신경망 재순위 상위,2000,Chemprop D-MPNN으로 다시 매긴 순위의 상위,experiment/counts_stage4.csv,두 모델 평균 순위 상위 2000개
-용해도 기준 통과,784,승인약 예측 logS 최솟값으로 보정한 용해도 하한,experiment/counts_stage5.csv,예측 logS >= -3.880 (CA2 억제제 6종 중 최솟값 - 모델 시험 MAE)
+용해도 기준 통과,784,CA2 억제제 승인약의 예측 logS 최솟값에서 모델 시험 MAE를 뺀 하한,experiment/counts_stage5.csv,예측 logS >= -3.880 (CA2 억제제 6종 중 최솟값 - 모델 시험 MAE)
 ADMET 통과,745,승인약으로 보정한 백분위 기준,experiment/counts_stage5.csv,"탈락 기준: hERG 백분위<=90, ClinTox 백분위<=90"
-이미 알려진 활성 분자 제외,377,이미 CA2 억제제로 알려진 분자는 새 후보가 아니므로 뺐다,experiment/counts_final.csv,제외 368개. 새 후보가 아니므로 뺐다
+학습 자료의 활성 분자 제외,377,학습·평가에 쓴 활성 자료(pChEMBL이 있는 Ki·IC50 기록)에 들어간 분자를 뺐다,experiment/counts_final.csv,제외 368개. 새 후보가 아니므로 뺐다
 골격당 하나만 남김,328,같은 계열이 몰리지 않게 했다,experiment/counts_final.csv,구조 다양성 확보
-최종 후보,30,합의 순위 상위,experiment/counts_final.csv,합의 순위 상위 30개
+최종 후보,30,합의 순위 상위. 수는 계산 비용이 아니라 보고 가능한 규모로 정했다,experiment/counts_final.csv,합의 순위 상위 30개

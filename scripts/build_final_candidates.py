@@ -92,6 +92,19 @@ def main():
     d = d.sort_values(["rank_consensus", "id"])
     d = d.drop_duplicates("scaffold", keep="first")
     print(f"골격당 하나만 남겨 {len(d):,}개")
+
+    # 마지막 컷(이 수 -> --keep)은 계산 비용이 아니라 보고 가능한 규모로 정한
+    # 것이다. 그런 컷일수록 잘린 쪽을 보여 줘야 근거를 검증할 수 있다.
+    short = d.reset_index(drop=True).copy()
+    short.insert(0, "순위", range(1, len(short) + 1))
+    short["최종 후보에 포함"] = (short["순위"] <= a.keep).astype(int)
+    scols = [c for c in ["순위", "id", "smiles", "scaffold", "pred_pchembl",
+                         "pred_chemprop", "rank_consensus", "최종 후보에 포함"]
+             if c in short.columns]
+    short[scols].to_csv(os.path.join(EXP, "final_shortlist.csv"), index=False,
+                        encoding="utf-8-sig")
+    print(f"컷 앞뒤를 모두 담은 목록 {len(short):,}개 → experiment/final_shortlist.csv")
+
     top = d.head(a.keep).copy().reset_index(drop=True)
 
     dock_p = os.path.join(EXP, "docking_results.csv")
