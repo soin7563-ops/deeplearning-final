@@ -170,8 +170,10 @@ def main():
         w.writerow(["ADMET 입력", len(judged), os.path.basename(a.input)])
         if "solubility_pass" in judged.columns:
             cal = pd.read_csv(os.path.join(EXP, "solubility_threshold_calibration.csv"))
+            n_used = int(cal["기준 산정에 사용"].sum()) if "기준 산정에 사용" in cal else len(cal)
             w.writerow(["용해도 통과", int(judged["solubility_pass"].sum()),
-                        f"승인약 8종 예측 최솟값 이상: {float(cal['threshold_logS'].iloc[0]):.3f}"])
+                        f"예측 logS >= {float(cal['threshold_logS'].iloc[0]):.3f} "
+                        f"(CA2 억제제 {n_used}종 중 최솟값 - 모델 시험 MAE)"])
         w.writerow(["ADMET 통과", n_pass,
                     "탈락 기준: " + ", ".join(f"{n} 백분위<={t}" for n, t, r, _ in RULES
                                            if r == "탈락" and t is not None)])

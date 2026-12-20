@@ -1,9 +1,9 @@
-﻿drug,chembl_id,predicted_logS,threshold_logS,pass
-BRINZOLAMIDE,CHEMBL220491,-2.356,-6.218,1
-DORZOLAMIDE,CHEMBL1201162,-2.465,-6.218,1
-ACETAZOLAMIDE,CHEMBL20,-1.658,-6.218,1
-METHAZOLAMIDE,CHEMBL19,-1.682,-6.218,1
-DICHLORPHENAMIDE,CHEMBL17,-3.18,-6.218,1
-TOPIRAMATE,CHEMBL220492,-1.958,-6.218,1
-TIMOLOL,CHEMBL499,-2.076,-6.218,1
-LATANOPROST,CHEMBL1051,-6.218,-6.218,1
+﻿drug,chembl_id,role,predicted_logS,기준 산정에 사용,제외 사유,threshold_logS,pass
+BRINZOLAMIDE,CHEMBL220491,CA2 억제제 · 녹내장 점안,-2.356,1,,-3.88,1
+DORZOLAMIDE,CHEMBL1201162,CA2 억제제 · 녹내장 점안,-2.465,1,,-3.88,1
+ACETAZOLAMIDE,CHEMBL20,CA2 억제제 · 경구,-1.658,1,,-3.88,1
+METHAZOLAMIDE,CHEMBL19,CA2 억제제 · 경구,-1.682,1,,-3.88,1
+DICHLORPHENAMIDE,CHEMBL17,CA2 억제제 · 경구,-3.18,1,,-3.88,1
+TOPIRAMATE,CHEMBL220492,CA2 억제제 · 설파메이트,-1.958,1,,-3.88,1
+TIMOLOL,CHEMBL499,녹내장 점안 · 베타차단제(다른 기전 대조),-2.076,0,CA2 억제제가 아니다. 베타 차단제로 작용 방식과 화학 구조가 다르다,-3.88,1
+LATANOPROST,CHEMBL1051,녹내장 점안 · FP 작용제(다른 기전 대조),-6.218,0,"CA2 억제제가 아니다. 프로스타글란딘 F2α 유사체이며, 각막 투과를 위해 일부러 친유성으로 만든 에스터 프로드러그다. 물에 녹는 정도를 따지는 기준으로 삼으면 기준이 3 log 낮아져 거의 거르지 못한다",-3.88,0

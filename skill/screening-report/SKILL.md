@@ -14,8 +14,17 @@ description: 녹내장 표적 CA2(탄산무수화효소 II) 가상 스크리닝 
 
 ## 작성 모델과 추론 수준
 
-- 모델: `solar-pro-4`
-- reasoning_effort: `high` (Upstage 공식 API 문서에서 유효값 확인: https://console.upstage.ai/api)
+- 모델: `solar-pro4`
+- reasoning_effort: `high`
+
+OpenCode에서는 `upstage/solar-pro4`로 부른다. 모델 ID에 **하이픈이 없다.**
+`solar-pro-4`로 적은 설정이 따로 있을 수 있으나 같은 모델을 가리키지 않을 수
+있으므로, 위 이름을 그대로 쓴다.
+
+`reasoning_effort`가 받는 값은 끄는 쪽이 `none`·`minimal`, 켜는 쪽이
+`low`·`medium`·`high`·`xhigh`·`max`다. 이 보고서는 `high`로 작성했다.
+근거: Upstage 공식 문서
+<https://console.upstage.ai/docs/capabilities/generate/reasoning>
 
 지정할 수 없는 환경이면 그 사실을 한 줄로 알리고 계속 진행한다.
 

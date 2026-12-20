@@ -1,6 +1,6 @@
 ﻿stage,n,note
 ADMET 입력,2000,stage4_rescored.csv
-용해도 통과,1875,승인약 8종 예측 최솟값 이상: -6.218
-ADMET 통과,1730,"탈락 기준: hERG 백분위<=90, ClinTox 백분위<=90"
+용해도 통과,784,예측 logS >= -3.880 (CA2 억제제 6종 중 최솟값 - 모델 시험 MAE)
+ADMET 통과,745,"탈락 기준: hERG 백분위<=90, ClinTox 백분위<=90"
   hERG 백분위 초과,87,중복 집계
   ClinTox 백분위 초과,143,중복 집계

@@ -159,29 +159,60 @@ def check_audit_items():
     if cal is None:
         check(g, "⑤ 용해도 임계값을 승인약으로 검증", False, "보정 파일이 없다", fatal=True)
     else:
-        col = next((c for c in cal.columns if "통과" in c or "pass" in c.lower()), None)
-        if col is None:
-            check(g, "⑤ 용해도 임계값을 승인약으로 검증", None, "통과 여부 열을 찾지 못함")
-        else:
-            allpass = cal[col].astype(str).str.lower().isin(["true", "1", "통과", "y", "yes"]).all()
-            check(g, "⑤ 승인약이 모두 통과하는 기준", allpass,
-                  f"{len(cal)}종 중 탈락 있음" if not allpass else f"{len(cal)}종 모두 통과",
+        # 기준을 정하는 데 쓴 약이 무엇인지 적혀 있어야 한다. 다른 기전의 약까지
+        # 뭉뚱그려 넣으면 기준이 엉뚱하게 느슨해진다.
+        ucol = next((c for c in cal.columns if "사용" in c), None)
+        check(g, "⑤ 보정에 쓴 약과 뺀 약이 구분됨", ucol is not None,
+              "어떤 약으로 기준을 정했는지 적혀 있어야 한다", fatal=True)
+
+        pcol = next((c for c in cal.columns if c.lower() == "pass" or "통과" == c), None)
+        if ucol is not None and pcol is not None:
+            used = cal[cal[ucol].astype(str).isin(["1", "True", "true"])]
+            ok = len(used) > 0 and used[pcol].astype(str).isin(["1", "True", "true"]).all()
+            check(g, "⑤ 보정에 쓴 약이 모두 통과", ok,
+                  f"{len(used)}종 중 통과 {int(used[pcol].astype(int).sum()) if len(used) else 0}종",
                   fatal=True)
 
+            # 퇴화 검사. 기준이 한 분자에 좌우되면 안 된다. 보정 집합에서 가장
+            # 낮은 한 종을 빼 봤을 때 기준이 1 log 넘게 움직이면, 그 한 종이
+            # 기준을 혼자 정하고 있다는 뜻이다.
+            v = sorted(pd.to_numeric(used["predicted_logS"], errors="coerce").dropna())
+            if len(v) >= 3:
+                swing = v[1] - v[0]
+                check(g, "⑤ 기준이 한 분자에 좌우되지 않음", swing <= 1.0,
+                      f"최저 {v[0]:.2f}, 그다음 {v[1]:.2f} (차이 {swing:.2f} log)",
+                      fatal=True)
+
+    # 용해도 단계가 실제로 걸러야 한다. 통과율이 90%를 넘으면 사실상 없는 단계다.
+    if f is not None and in_funnel:
+        s = f.reset_index(drop=True)
+        idx = [i for i, x in enumerate(s["단계"]) if ("용해" in x) or ("logS" in x)]
+        if idx and idx[0] > 0:
+            i = idx[0]
+            before, after = int(s.loc[i - 1, "남은 수"]), int(s.loc[i, "남은 수"])
+            rate = after / before if before else 1.0
+            check(g, "⑤ 용해도 단계가 실제로 걸러냄", rate <= 0.90,
+                  f"{before:,} -> {after:,} (통과율 {rate:.0%})", fatal=True)
+
     fc = csv("final_candidates.csv")
-    if fc is not None and in_funnel and "예측 logS" in fc and cal is not None and "threshold_logS" in cal:
-        # 보정된 기준과 무관한 -6 고정값은 승인약 보정 조건과 충돌한다.
-        # 최종 후보에는 승인약 8종을 모두 통과시키도록 측정한 동일 하한을 검사한다.
+    if fc is not None and in_funnel and "예측 logS" in fc and cal is not None \
+            and "threshold_logS" in cal:
         threshold = float(cal["threshold_logS"].iloc[0])
         values = pd.to_numeric(fc["예측 logS"], errors="coerce")
         bad = int((values < threshold).sum())
-        check(g, "⑤ 최종 후보가 승인약 보정 용해도 기준을 통과",
-              bad == 0, f"기준 {threshold:.3f}; 미통과 {bad}개")
+        check(g, "⑤ 최종 후보가 용해도 기준을 통과", bad == 0,
+              f"기준 {threshold:.3f}; 미통과 {bad}개")
 
-    # (6) 컷 숫자의 근거
+    # (6) 컷 숫자의 근거. 존재만으로는 모자라다. 곱셈을 적어 놓고 근거라고
+    # 하는 경우가 있어, 무엇을 얻고 무엇을 잃었는지가 들어 있는지 본다.
     cr = csv("stage_cut_rationale.csv")
     check(g, "⑥ 단계별 컷 근거 파일 존재", cr is not None and len(cr) >= 4,
           f"{0 if cr is None else len(cr)}행", fatal=True)
+    if cr is not None:
+        has_tradeoff = any("농축" in c for c in cr.columns) and \
+                       any("놓친" in c or "활성" in c for c in cr.columns)
+        check(g, "⑥ 컷 근거에 얻은 것과 잃은 것이 있음", has_tradeoff,
+              "비용 곱셈만 있으면 왜 그 크기인지에 답하지 못한다", fatal=True)
 
     # (7) REINVENT 기록
     mn = csv("models_not_used.csv")
@@ -212,6 +243,20 @@ def check_audit_items():
     check(g, "SKILL의 모델·추론수준 자리표시자 해소",
           "PLACEHOLDER" not in skill,
           "교수가 이 값대로 재현한다", fatal=True)
+
+    # 모델 이름이 교수가 배포한 예시와 같아야 한다. 하이픈 하나가 달라도
+    # 다른 설정을 가리켜 재현이 틀어진다.
+    m = re.search(r"-\s*모델:\s*`([^`]+)`", skill)
+    mid = m.group(1) if m else ""
+    check(g, "SKILL의 모델 이름이 solar-pro4", mid == "solar-pro4",
+          f"적힌 값: {mid or '없음'}", fatal=True)
+
+    # 추론 수준이 Upstage가 받는 값이어야 한다.
+    VALID = {"none", "minimal", "low", "medium", "high", "xhigh", "max"}
+    r = re.search(r"reasoning_effort:\s*`([^`]+)`", skill)
+    eff = r.group(1) if r else ""
+    check(g, "SKILL의 reasoning_effort가 유효한 값", eff in VALID,
+          f"적힌 값: {eff or '없음'} (가능: {', '.join(sorted(VALID))})", fatal=True)
 
 
 # ------------------------------------------------------------ 3. 제출 요건
