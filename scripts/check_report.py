@@ -83,7 +83,7 @@ def skill_outline():
     나왔다**는 뜻이다. 그래서 기대값을 여기 적어 두지 않고 스킬에서 읽는다.
     스킬을 고치면 검사도 따라 바뀐다.
     """
-    titles, figs = {}, {}
+    titles, figs, budget, ntab = {}, {}, {}, {}
     for ln in read(SKILL).splitlines():
         m = re.match(r"^\|\s*(\d+)\s*\|\s*([^|]+?)\s*\|", ln)
         if not m:
@@ -93,7 +93,52 @@ def skill_outline():
             continue
         titles[n] = m.group(2).strip()
         figs[n] = re.findall(r"(fig\d+_[A-Za-z0-9_]+\.png)", ln)
-    return titles, figs
+        # 같은 줄의 3·4번째 칸이 그 절의 산문 글자 예산과 표 개수다.
+        cells = [c.strip() for c in ln.strip().strip("|").split("|")]
+        if len(cells) >= 4:
+            try:
+                budget[n] = int(cells[2].replace(",", ""))
+                ntab[n] = int(cells[3])
+            except ValueError:
+                pass
+    return titles, figs, budget, ntab
+
+
+def section_prose(lines):
+    """절마다 산문 글자 수를 센다(공백 제외).
+
+    표 안의 글, 그림 캡션, 자료 줄은 세지 않는다. 그것까지 세면 모델이
+    분량을 맞추려고 그림이나 표를 지운다. 시각화가 배점인데 본말전도다.
+    줄일 수 있는 것이 산문뿐이어야 한다.
+    """
+    out, cur = {}, None
+    for ln in lines:
+        m = re.match(r"^##\s+(\d+)\.", ln)
+        if m:
+            cur = int(m.group(1))
+            out[cur] = 0
+            continue
+        s = ln.strip()
+        if cur is None or not s:
+            continue
+        if (s.startswith(("|", "![", "자료:", "###", "---", "#", "```"))
+                or re.match(r"^\*?\*?그림\s*\d+\.", s)):
+            continue
+        out[cur] += len(re.sub(r"\s", "", re.sub(r"[*`]", "", s)))
+    return out
+
+
+def section_tables(lines):
+    """절마다 표가 몇 개인지 센다(구분선 줄을 센다)."""
+    out, cur = {}, None
+    for ln in lines:
+        m = re.match(r"^##\s+(\d+)\.", ln)
+        if m:
+            cur = int(m.group(1))
+            out.setdefault(cur, 0)
+        elif cur is not None and re.match(r"^\|[-: |]+\|$", ln.strip()):
+            out[cur] += 1
+    return out
 
 
 # ------------------------------------------------------------------ 1. 구조
@@ -104,7 +149,7 @@ def check_structure(lines, body):
     check(g, "'# ' 제목이 정확히 한 줄", len(h1) == 1,
           f"{len(h1)}개 ({h1}행) — 두 개면 Word 제목 서식이 두 번 찍힌다")
 
-    titles, _ = skill_outline()
+    titles, _, _, _ = skill_outline()
     got = {}
     for ln in lines:
         m = re.match(r"^##\s+(\d+)\.\s*(.+?)\s*$", ln)
@@ -178,7 +223,7 @@ def check_tables(lines):
 # ------------------------------------------------------------------ 3. 그림
 def check_figures(lines):
     g = "3. 그림"
-    _, want = skill_outline()
+    _, want, _, _ = skill_outline()
 
     sec, seen, caps, no_src, bad_sec = 0, [], [], [], []
     for i, ln in enumerate(lines):
@@ -235,6 +280,33 @@ def check_figures(lines):
 # ------------------------------------------------------------------ 4. 분량
 def check_volume(lines, a_input):
     g = "4. 분량"
+
+    # 쪽수는 다 쓴 뒤에야 알 수 있다. 그때 넘치면 고쳐 쓰는 수밖에 없고,
+    # 그 되풀이가 요금을 태운다. 그래서 **쓰면서 겨냥할 숫자**를 스킬의
+    # 차례 표에서 읽어 절마다 대조한다. ±15%까지는 맞은 것으로 본다.
+    _, _, budget, ntab = skill_outline()
+    if budget:
+        prose = section_prose(lines)
+        over, under = [], []
+        for n, want in sorted(budget.items()):
+            got = prose.get(n, 0)
+            if got > want * 1.15:
+                over.append(f"{n}절 {got:,}/{want:,}자")
+            elif got < want * 0.5:
+                under.append(f"{n}절 {got:,}/{want:,}자")
+        check(g, "절마다 산문 글자가 예산 안", not over,
+              "예산을 15% 넘김 — " + ", ".join(over[:4]))
+        check(g, "절마다 산문 글자가 예산의 절반 이상", not under,
+              "너무 짧다(내용이 빠진 것으로 본다) — " + ", ".join(under[:4]))
+        tot_want, tot_got = sum(budget.values()), sum(prose.values())
+        check(g, "산문 글자 합계가 예산 안", tot_got <= tot_want * 1.15,
+              f"{tot_got:,}자 / 예산 {tot_want:,}자")
+
+    if ntab:
+        tabs = section_tables(lines)
+        bad = [f"{n}절 {tabs.get(n, 0)}개(계획 {w}개)"
+               for n, w in sorted(ntab.items()) if tabs.get(n, 0) > w]
+        check(g, "절마다 표 개수가 계획 안", not bad, ", ".join(bad[:5]))
     paras, inside = 0, False
     for ln in lines:
         s = ln.strip()
@@ -299,13 +371,62 @@ def check_voice(lines, body):
             sent = sent.strip()
             # 20자. 짧게 잡으면 흔한 상투구가 걸리고, 길게 잡으면 "후보 ID를
             # 본문에 줄줄이 나열하지 않는다."(24자) 같은 실제 지시를 놓친다.
-            if len(sent) >= 20 and ORDER.search(sent.rstrip(".") + "."):
+            # 10자. 20자로 잡았더니 "세 가지를 함께 적는다."(12자),
+            # "직접 계산하지 않는다."(12자) 같은 짧은 지시를 통째로 놓쳤다.
+            if len(sent) >= 10 and ORDER.search(sent.rstrip(".") + "."):
                 instr.add(sent)
 
     plain = re.sub(r"[*`]", "", body)
     leaked = sorted(x for x in instr if x in plain)
     check(g, "스킬의 지시문이 본문에 복사되지 않음", not leaked,
           f"{len(leaked)}건: " + " / ".join(x[:40] for x in leaked[:2]))
+
+    # 글자가 똑같아야만 잡히는 검사는 바꿔 쓴 지시를 놓친다. 그래서 스킬과
+    # 대조하지 않고, **본문에 있어서는 안 되는 말투**를 직접 본다. 아래는
+    # 모두 쓰는 사람에게 시키는 말이라 보고서 문장이 될 수 없다.
+    TELLS = (r"이 문장을|지어내지\s*않는다|꺼내지\s*않는다|직접\s*계산하지\s*않는다|"
+             # "그대로 쓴다"는 뺀다. "이 구조를 7절 검증에 그대로 쓴다"처럼
+             # 멀쩡한 보고서 문장일 수 있다. 옮긴다·인용한다만 남긴다.
+             r"그대로\s*(옮긴다|인용한다)|(함께|같이)\s*적는다|"
+             r"빠뜨리지\s*않는다|에서\s*읽(는다|어\s*쓴다)|혼동하지\s*않는다|"
+             r"줄줄이\s*나열하지\s*않는다")
+    tell_hits = []
+    for ln in body.splitlines():
+        s = re.sub(r"[*`]", "", ln).strip()
+        if not s or s.startswith(("#", "|", "!", "자료:", "그림 ")):
+            continue
+        for sent in re.split(r"(?<=다\.)\s+", s):
+            if re.search(TELLS, sent):
+                tell_hits.append(sent.strip()[:44])
+    check(g, "본문에 지시하는 말투가 없음", not tell_hits,
+          f"{len(tell_hits)}건: " + " / ".join(tell_hits[:3]))
+
+    # 한국어 보고서에 영어 문장이 섞이면 안 된다. 2차 생성본은 결론에
+    # 영어 한 문장을 남겼다. 모델 이름·파일 이름은 영문이어도 되므로,
+    # 영어 낱말이 다섯 개 넘게 이어질 때만 문장으로 본다.
+    eng = []
+    for ln in body.splitlines():
+        s = re.sub(r"[*`]", "", ln).strip()
+        if not s or s.startswith(("#", "|", "!", "자료:", "```")):
+            continue
+        for m in re.finditer(r"(?:[A-Za-z][A-Za-z'\-]*\s+){5,}[A-Za-z][A-Za-z'\-]*",
+                             s):
+            eng.append(m.group(0)[:48])
+    check(g, "본문에 영어 문장이 없음", not eng,
+          f"{len(eng)}건: " + " / ".join(eng[:2]))
+
+    # 자료 줄은 그림 캡션 다음과 표 바로 아래, 두 자리에만 둔다. 2차
+    # 생성본은 문단마다 붙여 80줄이 됐다. 읽는 흐름을 끊고 쪽수를 민다.
+    stray = []
+    for i, ln in enumerate(lines):
+        if not ln.strip().startswith("자료:"):
+            continue
+        prev = next((lines[j].strip() for j in range(i - 1, -1, -1)
+                     if lines[j].strip()), "")
+        if not (prev.startswith("|") or re.match(r"^\*?\*?그림\s*\d+\.", prev)):
+            stray.append(i + 1)
+    check(g, "자료 줄이 그림·표 아래에만 있음", not stray,
+          f"문단 뒤에 붙은 자료 줄 {len(stray)}개: {stray[:6]}행")
 
     # 영어 명령문. 보고서는 한국어이므로 영어 명령문이 있으면 지시가 샌 것이다.
     # 제목·표·그림 줄을 먼저 걷어내야 한다. 섞어 두면 문장이 "## 11. 결론
@@ -475,7 +596,10 @@ def check_against_files(lines, body):
         flag = {r["chembl_id"]: str(r.get("학습 골격 포함", "")).strip()
                 for r in rows}
         flipped = []
-        for s in re.split(r"(?<=다\.)\s+", plain.replace("\n", " ")):
+        # 쉼표에서도 끊는다. 한 문장이 "A는 있었고(1), B와 C는 없었다(0)"처럼
+        # 분자마다 다른 값을 말할 수 있는데, 문장 통째로 보면 A에 B의 서술이
+        # 붙어 멀쩡한 원고를 뒤집혔다고 잡는다. 실제로 그렇게 오탐이 났다.
+        for s in re.split(r"(?<=다\.)\s+|,", plain.replace("\n", " ")):
             for cid in re.findall(r"CHEMBL\d+", s):
                 if cid not in flag:
                     continue
@@ -501,8 +625,17 @@ def check_against_files(lines, body):
         # 표에서는 머리글과 값이 다른 줄에 있으므로 값 옆을 보는 것으로는
         # 잡히지 않는다. '전수'와 '코어·초'가 한 줄에 같이 있으면 그 자체로
         # 틀렸다. 전수 수치는 파일에 코어·시간으로만 들어 있다.
-        bad = [ln.strip()[:50] for ln in plain.splitlines()
-               if "전수" in ln and "코어·초" in ln]
+        # 둘이 한 줄에 있기만 해서는 안 된다. "전수를 채점할 수 있어 … 분자당
+        # 0.00354 코어·초"처럼 서로 무관하게 같은 줄에 놓이는 일이 흔하다.
+        # 표 머리글(| 로 시작)이거나, 두 낱말이 열다섯 자 안에 붙어 있을 때만
+        # 단위를 잘못 적은 것으로 본다.
+        bad = []
+        for ln in plain.splitlines():
+            s = ln.strip()
+            if "전수" not in s or "코어·초" not in s:
+                continue
+            if s.startswith("|") or re.search(r"전수.{0,15}코어·초", s):
+                bad.append(s[:50])
         check(g, "전수 계산량의 단위를 코어·시간으로 씀", not bad,
               f"{big}은 코어·시간이다. 코어·초라고 적은 줄: " + " / ".join(bad[:2]))
 
@@ -518,6 +651,15 @@ def check_against_files(lines, body):
             v = r.get("다음 단계 분자당 코어·초", "").strip()
             if v and v != "nan":
                 ok_vals |= {v, f"{float(v):g}", str(float(v))}
+        # 분자당 비용은 compute_budget.csv에도 있다. 그쪽만 빠뜨리면 본문이
+        # 바르게 쓴 값(2단계 0.00354)을 틀렸다고 잡는다. 실제로 그랬다.
+        cb = os.path.join(HERE, "experiment", "compute_budget.csv")
+        if os.path.exists(cb):
+            with open(cb, encoding="utf-8-sig") as f:
+                for r in _csv.DictReader(f):
+                    v = (r.get("분자 하나당 코어·초") or "").strip()
+                    if v and v != "nan":
+                        ok_vals |= {v, f"{float(v):g}", str(float(v))}
         said = re.findall(r"(?:분자당|다음 단계가|단계는)\s*([\d.]+)\s*코어·초",
                           plain)
         wrong = [s for s in said

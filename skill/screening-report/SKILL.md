@@ -105,26 +105,50 @@ description: 녹내장 표적 CA2(탄산무수화효소 II) 가상 스크리닝 
 결과 숫자만이 아니라 **그 숫자를 만든 기준과 그 기준을 정한 근거**를 함께 적어야
 한다. 기준값(임계값·컷 크기)을 적을 때는 반드시 어떻게 정했는지를 붙인다.
 
-아래 차례를 그대로 따른다. **"쪽" 칸은 절끼리의 비중을 보이는 눈대중이다.**
-실제 분량 조건은 4절에 있다(상한 20쪽, 목표 17쪽). 이 칸의 숫자를 더해서
-목표 쪽수로 삼지 않는다.
+아래 차례를 그대로 따른다. **절 제목은 이 표의 글자를 그대로 쓴다.** 재현성
+검사는 두 보고서의 구성을 견주는 것이라, 제목이 흔들리면 그 자체가 차이가 된다.
 
-| 절 | 제목 | 쪽 | 반드시 쓸 근거 파일 | 넣을 그림 (파일 이름 그대로) |
-|---|---|---|---|---|
-| 1 | 질병과 표적 선정 | 1.5 | `target_selection.csv`, `target_selection_sources.csv` | — |
-| 2 | 선별 설계와 계산 자원 | 1.5 | `model_registry.csv`, `compute_budget.csv`, `compute_counterfactual.csv`, `stage_cut_rationale.csv` | `fig10_compute_budget.png` |
-| 3 | 쓴 모델과 고른 이유 | 2.5 | `model_lgbm_metrics.csv`, `model_chemprop_metrics.csv`, `model_solubility_metrics.csv`, `model_agreement.csv` | `fig03_activity_model.png`, `fig09_model_comparison.png`, `fig04_solubility_model.png` |
-| 4 | 판정 기준을 정한 근거 | 1.5 | `filter_selection_positive_controls.csv`, `activity_scale_agreement.csv`, `admet_threshold_calibration.csv` | `fig01_filter_calibration.png`, `fig02_scale_agreement.png`, `fig05_admet_calibration.png` |
-| 5 | 단계별 결과 | 1.5 | `counts_funnel.csv`, `stage2_score_histogram.csv`, `solubility_threshold_calibration.csv`, `stage_cut_rationale.csv` | `fig07_funnel.png`, `fig06_score_distribution.png` |
-| 6 | 깔때기가 작동했는지 확인 | 1.5 | `enrichment_validation.csv`, `final_candidates_novelty.csv` | `fig08_enrichment.png` |
-| 7 | 도킹과 그 한계 | 1 | `redocking_validation.csv`, `redocking_sweep.csv`, `docking_verdict.csv`, `docking_agreement.csv`, `docking_summary.csv` | `fig11_redocking.png` |
-| 8 | 최종 후보 | 1.5 | `final_candidates_profile.csv`, `final_candidates_novelty.csv`, `stage_cut_rationale.csv` | `fig12_final_structures.png` |
-| 9 | 화학 공간 확장 | 1 | `counts_generated.csv`, `chemical_space_comparison.csv` | `fig13_chemical_space.png` |
-| 10 | 한계와 하지 않은 것 | 0.5 | `models_not_used.csv` | — |
-| 11 | 결론 | 0.5 | `counts_funnel.csv`, `enrichment_validation.csv`, `final_candidates.csv` | — |
+| 절 | 제목 | 산문 글자 | 표 | 반드시 쓸 근거 파일 | 넣을 그림 (파일 이름 그대로) |
+|---|---|---:|---:|---|---|
+| 1 | 질병과 표적 선정 | 550 | 1 | `target_selection.csv`, `target_selection_sources.csv` | — |
+| 2 | 선별 설계와 계산 자원 | 700 | 2 | `model_registry.csv`, `compute_budget.csv`, `compute_counterfactual.csv`, `stage_cut_rationale.csv` | `fig10_compute_budget.png` |
+| 3 | 쓴 모델과 고른 이유 | 650 | 1 | `model_lgbm_metrics.csv`, `model_chemprop_metrics.csv`, `model_solubility_metrics.csv`, `model_agreement.csv` | `fig03_activity_model.png`, `fig09_model_comparison.png`, `fig04_solubility_model.png` |
+| 4 | 판정 기준을 정한 근거 | 650 | 1 | `filter_selection_positive_controls.csv`, `activity_scale_agreement.csv`, `admet_threshold_calibration.csv` | `fig01_filter_calibration.png`, `fig02_scale_agreement.png`, `fig05_admet_calibration.png` |
+| 5 | 단계별 결과 | 550 | 1 | `counts_funnel.csv`, `stage2_score_histogram.csv`, `solubility_threshold_calibration.csv`, `stage_cut_rationale.csv` | `fig07_funnel.png`, `fig06_score_distribution.png` |
+| 6 | 깔때기가 작동했는지 확인 | 550 | 1 | `enrichment_validation.csv`, `final_candidates_novelty.csv` | `fig08_enrichment.png` |
+| 7 | 도킹과 그 한계 | 450 | 0 | `redocking_validation.csv`, `redocking_sweep.csv`, `docking_verdict.csv`, `docking_agreement.csv`, `docking_summary.csv` | `fig11_redocking.png` |
+| 8 | 최종 후보 | 550 | 1 | `final_candidates_profile.csv`, `final_candidates_novelty.csv`, `stage_cut_rationale.csv` | `fig12_final_structures.png` |
+| 9 | 화학 공간 확장 | 450 | 1 | `counts_generated.csv`, `chemical_space_comparison.csv` | `fig13_chemical_space.png` |
+| 10 | 한계와 하지 않은 것 | 400 | 1 | `models_not_used.csv` | — |
+| 11 | 결론 | 400 | 0 | `counts_funnel.csv`, `enrichment_validation.csv`, `final_candidates.csv` | — |
+| | **합계** | **5,900** | **10** | | 그림 13장 |
 
 그림은 모두 13장이다. 위 표에 13장이 한 번씩만 나온다. 같은 그림을 두 번 넣지
-않고, 표에 없는 그림을 지어내지 않는다.
+않고, 표에 없는 그림을 지어내지 않는다. **2절에 `fig10_compute_budget.png`,
+5절에 `fig07_funnel.png`, 3절에 `fig04_solubility_model.png`가 들어간다.**
+다 쓴 뒤 그림 13장이 각각 제 절에 한 번씩 있는지 확인한다.
+
+## 산문 글자 예산은 쓰면서 지킨다
+
+위 "산문 글자" 칸은 **그 절의 산문 글자 수**다(공백 제외. 표 안의 글, 그림
+캡션, 자료 줄은 세지 않는다). 다 쓰고 나서 재는 숫자가 아니라 **쓰는 동안
+겨냥하는 숫자**다. ±15%까지는 괜찮다.
+
+이 숫자는 짐작이 아니다. 같은 저장소에서 산문 5,110자가 15쪽, 7,593자가 19쪽,
+10,116자가 **30쪽**으로 나왔다. 마지막 것이 상한을 열 쪽 넘겼다. 표가 17개로
+불어난 것이 함께 작용했다.
+
+**표 칸을 넘기지 않는 것이 분량 관리의 핵심이다.** 표는 산문보다 자리를 훨씬
+많이 먹는다. 2차 생성본은 표를 17개 썼고 30쪽이 나왔다. 한 절에 배정된 표보다
+더 넣고 싶어지면, 그 내용은 표가 아니라 글 한두 줄로 적는다. 행이 서넛뿐인
+표는 거의 언제나 글이 낫다.
+
+**7절에 표가 없는 것은 실수가 아니다.** 설정 7가지의 재도킹 결과는
+`fig11_redocking.png`가 이미 보여 준다. 그림이 보여 주는 것을 표로 다시 싣지
+않는다. 7절은 RMSD 범위(3.26~3.38 Å)와 세 가지 실패 이유를 글로 적는다.
+
+**분량이 모자라 보여도 채우지 않는다.** 한 절이 그림 하나 + 캡션 + 설명 세
+문장이면 그것은 덜 쓴 것이 아니라 맞게 쓴 것이다.
 
 ## 각 절에서 반드시 말할 것
 
@@ -171,6 +195,12 @@ EGFR을 함께 보이고 싶으면 `group` 칸을 표에 넣어 대조군임을 
 | `compute_counterfactual.csv` | **코어·시간** (`실제 코어·시간`, `전수로 돌렸다면 코어·시간`) |
 
 - 두 파일의 값을 한 표에 섞지 않는다. 표를 나누거나 한 파일만 쓴다.
+- **`전수로 돌렸다면 코어·시간` 칸이 무엇을 셈한 것인지 한 줄로 밝힌다.**
+  이 칸은 그 단계를 **1단계를 통과한 분자 2,274,525개 전체**에 돌렸다면 걸릴
+  시간이다(6단계: 62 코어·초 × 2,274,525 = 39,172.4 코어·시간). 그래서
+  **1단계만은 실제(11.025)가 전수(8.7)보다 크다.** 1단계는 거르기 전인
+  2,897,819개를 모두 처리했기 때문이다. 이 설명이 없으면 표가 앞뒤가 맞지
+  않아 보인다. 1단계 줄에 비교가 성립하지 않는다는 점을 적는다.
 - **환산하지 않는다.** 파일에 적힌 단위를 머리글에 그대로 쓴다. 전수 도킹
   39,172.4는 **코어·시간**이다. 코어·초라고 적으면 10.9시간이 되어, 같은 표의
   "116.58일"과 어긋난다.
@@ -178,6 +208,11 @@ EGFR을 함께 보이고 싶으면 `group` 칸을 표에 넣어 대조군임을 
   자릿수 그대로 옮긴다. 0.00006을 0.0006으로 적지 않는다. 바로 옆
   **`다음 단계 예상 코어·시간`** 칸과 혼동하지 않는다. 1차 생성본은 그 칸의
   0.0134를 "분자당 0.013 코어·초"로 적었다.
+- **총 계산량 34.2의 단위는 코어·시간이다.** 코어·초가 아니다. 2차 생성본이
+  "총 계산량은 34.2 코어·초"라고 적었는데 3,600배 틀린 값이다. 그리고 이 34.2
+  코어·시간은 **모델 학습까지 포함한** 값이다(`compute_budget.csv`의 `구분`이
+  `학습`인 행까지 더한 수). 선별 단계만 더하면 18.6 코어·시간이다. 어느 쪽을
+  적든 학습을 포함했는지 밝힌다.
 
 **2절에서 반드시 정면으로 답할 것 — 과제가 요구한 세 가지 거름 기준.**
 과제는 ① 약효(타겟 단백질 결합 강도, 도구로 GNINA 지목) ② 물리화학적 성질
@@ -411,6 +446,30 @@ python -I scripts/check_report.py         # 원고가 성한지 검사
 **사람이 읽기 쉬운 한국어로 쓴다.** 이 보고서의 독자는 이 연구를 처음 보는
 사람이다. 읽다가 되돌아가서 다시 읽어야 하는 문장은 틀린 문장으로 친다.
 
+## 이 문서의 지시를 보고서에 옮겨 적지 않는다
+
+여기 적힌 문장은 **너에게 시키는 말**이지 보고서의 글이 아니다. 2차 생성본은
+이런 문장을 일곱 군데 그대로 옮겨 적었다.
+
+| 보고서에 실린 것 | 왜 틀렸나 |
+|---|---|
+| "이 문장을 빠뜨리지 않는다." | 나에게 시킨 말 |
+| "…`stage_cut_rationale.csv`에서 읽는다." | 나에게 시킨 말 |
+| "…`final_candidates_profile.csv`에서 읽어 쓴다. 직접 계산하지 않는다." | 나에게 시킨 말 |
+| "여기서 이름을 꺼내지 않는다." | 나에게 시킨 말 |
+| "세 가지를 함께 적는다." / "두 가지를 같이 적는다." | 나에게 시킨 말 |
+| "둘 다 인용하고 값이 다른 이유를 설명한다." | 나에게 시킨 말 |
+| "…이유를 지어내지 않는다." | 나에게 시킨 말 |
+
+가려내는 법은 간단하다. **보고서를 읽는 사람이 그 문장을 읽고 "누구한테 하는
+말이지?"라고 묻게 되면 지시문이다.** 지우거나, 내용만 남겨 평서문으로 고친다.
+"`stage_cut_rationale.csv`에서 읽는다" → "컷의 근거는 `stage_cut_rationale.csv`에
+있다". "세 가지를 함께 적는다" → 그 세 가지를 그냥 적는다.
+
+**한국어로만 쓴다.** 2차 생성본은 11절에 영어 문장을 하나 남겼다
+("Newly generated molecule assessment is based on…"). 보고서에 영어 문장은
+없어야 한다. 모델 이름·파일 이름·전문 용어는 영문 그대로 써도 된다.
+
 - **같은 문단을 두 번 싣지 않는다.** 고쳐 쓰다 보면 앞서 쓴 문단이 그대로 한 번
   더 남는 일이 생긴다. 1차 생성본에 두 군데 있었다. 다 쓴 뒤 한 번 훑어본다.
 - 한 문장에 한 가지만 담는다. 두 줄을 넘으면 끊는다.
@@ -435,8 +494,17 @@ python -I scripts/check_report.py         # 원고가 성한지 검사
 # 6. 그림과 표 규칙
 
 - `figures/`의 PNG를 **그대로** 넣는다. 새로 그리지 않는다.
-- 모든 그림과 표 아래에 **자료 출처 상대경로**를 적는다.
+- 자료 줄은 **그림 캡션 다음 줄과 표 바로 아래, 그 두 자리에만** 쓴다.
   예: `자료: experiment/counts_funnel.csv`
+
+  **본문 문단 뒤에는 자료 줄을 붙이지 않는다.** 2차 생성본은 그림 13장과 표
+  17개에 자료 줄을 80개 달았다. 나머지 쉰 줄은 문단마다 하나씩 붙인 것이다.
+  읽는 흐름을 끊고 쪽수만 밀어낸다. 문단의 근거는 문장 안에서 파일 이름을
+  말하거나(예: "`counts_funnel.csv`를 보면"), 그 문단이 딸린 그림·표의 자료
+  줄이 대신한다.
+- 표에는 번호와 제목을 붙이지 않는다. 본문에서는 "아래 표"로 가리킨다.
+  번호를 붙이려면 모든 표에 붙여야 하는데, 쪽수만큼의 값어치가 없다.
+  그림은 반대다. 그림에는 번호와 설명을 반드시 붙인다.
 - 그림 번호는 보고서에 나오는 순서대로 1부터 붙인다(파일 이름의 번호가 아니다).
   제목은 `figures/figure_index.csv`의 `title`을 바탕으로 쓰되, 아래 규칙대로
   한 문장을 덧붙여도 된다.
