@@ -63,6 +63,11 @@ def check(group, name, ok, detail=""):
     RESULTS.append({"묶음": group, "항목": name, "결과": ok, "설명": detail})
 
 
+def note(group, detail):
+    """판정하지 않고 숫자만 알린다. 참고용이라 실패로 세지 않는다."""
+    RESULTS.append({"묶음": group, "항목": "(참고)", "결과": True, "설명": detail})
+
+
 def read(path):
     try:
         with open(path, encoding="utf-8") as f:
@@ -283,7 +288,16 @@ def check_volume(lines, a_input):
 
     # 쪽수는 다 쓴 뒤에야 알 수 있다. 그때 넘치면 고쳐 쓰는 수밖에 없고,
     # 그 되풀이가 요금을 태운다. 그래서 **쓰면서 겨냥할 숫자**를 스킬의
-    # 차례 표에서 읽어 절마다 대조한다. ±15%까지는 맞은 것으로 본다.
+    # 차례 표에서 읽어 절마다 대조한다.
+    #
+    # 다만 글자 예산은 쪽수를 맞히려는 대용품일 뿐이다. **문서가 이미 있고
+    # 쪽수가 상한 안이면 예산 초과는 따지지 않는다.** 목적을 이미 이뤘는데
+    # 대용품을 못 맞췄다고 글을 깎게 하면, 그것이 바로 요금을 태우는 길이다.
+    # 3차 생성본이 13쪽인데도 예산 초과로 실패 판정을 받았다.
+    pages_now = count_pages(os.path.join(HERE, "report", "final.docx")) \
+        if a_input.endswith("final.md") else None
+    within = pages_now is not None and pages_now <= PAGE_CAP
+
     _, _, budget, ntab = skill_outline()
     if budget:
         prose = section_prose(lines)
@@ -294,13 +308,19 @@ def check_volume(lines, a_input):
                 over.append(f"{n}절 {got:,}/{want:,}자")
             elif got < want * 0.5:
                 under.append(f"{n}절 {got:,}/{want:,}자")
-        check(g, "절마다 산문 글자가 예산 안", not over,
-              "예산을 15% 넘김 — " + ", ".join(over[:4]))
+        tot_want, tot_got = sum(budget.values()), sum(prose.values())
+        if within:
+            note(g, f"산문 글자 {tot_got:,}자 / 예산 {tot_want:,}자 "
+                    f"— {pages_now}쪽이라 따지지 않는다")
+        else:
+            check(g, "절마다 산문 글자가 예산 안", not over,
+                  "예산을 15% 넘김 — " + ", ".join(over[:4]))
+            check(g, "산문 글자 합계가 예산 안", tot_got <= tot_want * 1.15,
+                  f"{tot_got:,}자 / 예산 {tot_want:,}자")
+        # 모자란 쪽은 쪽수와 무관하게 본다. 절을 통째로 빼먹어도 쪽수는 줄 뿐
+        # 상한에 걸리지 않기 때문이다.
         check(g, "절마다 산문 글자가 예산의 절반 이상", not under,
               "너무 짧다(내용이 빠진 것으로 본다) — " + ", ".join(under[:4]))
-        tot_want, tot_got = sum(budget.values()), sum(prose.values())
-        check(g, "산문 글자 합계가 예산 안", tot_got <= tot_want * 1.15,
-              f"{tot_got:,}자 / 예산 {tot_want:,}자")
 
     if ntab:
         tabs = section_tables(lines)
@@ -475,7 +495,9 @@ def check_content(body):
         ("표적 선정 근거 (ADRB2 연관도 우위)", ["ADRB2", "0.6284"]),
         ("결정 구조 4M2R과 4M2V 제외 이유", ["4M2R", "4M2V"]),
         ("계산 자원 제약 (GPU·Docker 없음)", ["GPU", "Docker"]),
-        ("전수 도킹 반사실 (117일)", ["117"]),
+        # 파일 값은 116.58일이다. 반올림한 117도, 그대로 쓴 116.58도 맞다.
+        # 117만 찾으면 더 정확하게 쓴 원고를 떨어뜨린다. 실제로 그랬다.
+        ("전수 도킹 반사실 (117일 또는 116.58일)", ["117", "116.58", "116.6"]),
         ("총 계산량 34.2 코어·시간", ["34.2"]),
         ("GNINA를 쓰지 못한 사실", ["GNINA"]),
         ("두 활성 모델 성능 (MAE 0.710 / 0.725)", ["0.710", "0.725"]),
